@@ -1,0 +1,11 @@
+*.sqlite*
+node_modules/
+dist/
+test-results/
+playwright-report/
+activar.txt
+.env
+.env.*
+*.db
+*.db-*
+backups/

@@ -1,0 +1,296 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #faf9f5;
+  color: #183e36;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+.wrap {
+  width: min(1190px, 92%);
+  margin: auto;
+}
+header {
+  background: white;
+  border-bottom: 1px solid #dedfd8;
+}
+.bar,
+.marca,
+button,
+small,
+.datos,
+label span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.bar {
+  height: 80px;
+  justify-content: space-between;
+}
+.marca {
+  font: bold 30px Georgia;
+  letter-spacing: -1px;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  min-height: 45px;
+  border-radius: 9px;
+  border: 1px solid #ccd4ce;
+  background: white;
+  padding: 10px 13px;
+}
+button {
+  cursor: pointer;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+button:hover,
+button[aria-pressed="true"],
+form button,
+.busqueda button {
+  color: white;
+  background: #194f42;
+}
+button[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+button:disabled {
+  opacity: 0.6;
+}
+button svg,
+small svg,
+label svg,
+.datos svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+:focus-visible {
+  outline: 3px solid #ba6b33;
+  outline-offset: 2px;
+}
+.intro {
+  margin: 44px 0 26px;
+}
+small {
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: #94512e;
+  font-size: 12px;
+}
+h1 {
+  font: normal clamp(38px, 5vw, 68px)/1.12 Georgia;
+  letter-spacing: -0.04em;
+  margin: 12px 0;
+}
+p {
+  margin: 8px 0;
+  color: #52645e;
+  font-size: 15px;
+}
+.busqueda,
+article,
+dialog {
+  background: white;
+  border: 1px solid #e1e3db;
+  border-radius: 16px;
+  box-shadow: 0 5px 18px #253f3108;
+}
+.busqueda {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1.1fr auto;
+  gap: 14px;
+  align-items: end;
+  padding: 20px;
+}
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 400;
+}
+.busqueda button {
+  height: 46px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  padding-bottom: 60px;
+}
+h2 {
+  font-size: 21px;
+  margin: 32px 0 16px;
+}
+article {
+  position: relative;
+  overflow: hidden;
+}
+.foto {
+  width: 100%;
+  display: block;
+}
+.tag,
+.heart {
+  position: absolute;
+  background: #fffdf6;
+  top: 15px;
+  border: none;
+  border-radius: 50%;
+}
+.tag {
+  left: 15px;
+  border-radius: 24px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.heart {
+  right: 15px;
+  z-index: 1;
+  width: 45px;
+}
+.info {
+  padding: 20px;
+}
+strong {
+  font: normal 30px Georgia;
+}
+h3 {
+  margin: 8px 0 16px;
+}
+h3 button {
+  padding: 0;
+  text-transform: capitalize;
+  font-size: 16px;
+  border: none;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  min-height: 28px;
+}
+h3 button:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+h3 button:hover {
+  background: white;
+  color: #97552e;
+}
+article:has(h3 button:hover) {
+  border-color: #9cae9f;
+}
+.datos {
+  padding-top: 14px;
+  border-top: 1px solid #e4e6df;
+  font-size: 14px;
+  color: #506359;
+}
+.datos svg + svg {
+  margin-left: 14px;
+}
+dialog {
+  width: min(470px, 94vw);
+  max-height: 90dvh;
+  padding: 26px;
+  color: inherit;
+}
+dialog::backdrop {
+  background: #10292399;
+}
+dialog h2 {
+  text-transform: capitalize;
+  margin: 18px 0 8px;
+}
+.cerrar {
+  float: right;
+}
+form {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+form p {
+  font-size: 13px;
+}
+@media (max-width: 950px) {
+  .grid,
+  .busqueda {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .busqueda label:first-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .marca {
+    font-size: 24px;
+  }
+  .bar {
+    height: 66px;
+  }
+  .favoritos {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .intro {
+    margin: 26px 0 18px;
+  }
+  .busqueda {
+    padding: 14px;
+    gap: 10px;
+  }
+  .busqueda label:nth-child(4),
+  .busqueda button {
+    grid-column: 1/-1;
+  }
+  h2 {
+    margin-top: 20px;
+  }
+  dialog {
+    padding: 18px;
+  }
+}
+img.foto {
+  aspect-ratio: 420/215;
+  object-fit: cover;
+}
+.galeria {
+  width: 100%;
+  max-height: 45vh;
+  object-fit: contain;
+}
+footer {
+  padding-bottom: 36px;
+}
+a {
+  color: #245947;
+}
+dialog,
+article {
+  overflow-wrap: anywhere;
+}
