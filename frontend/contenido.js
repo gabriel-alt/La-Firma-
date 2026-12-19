@@ -44,6 +44,7 @@ export const destinos = {
 export const imagenes = {
   portada: "Foto de portada",
   logo: "Logotipo",
+  favicon: "Favicon personalizado",
   empresa: "Foto de la empresa",
 };
 export const redes = {
@@ -71,7 +72,18 @@ export function perfilValido(url, host) {
     return false;
   }
 }
+export function iconos(s) {
+  const fuente = s.archivos[s.usarLogo ? "logo" : "favicon"];
+  if (!fuente) return [];
+  return [32, 180, 192].map((lado) => ({
+    rel: lado === 180 ? "apple-touch-icon" : "icon",
+    sizes: lado + "x" + lado,
+    href: fuente.replace("?", "/" + lado + ".png?"),
+  }));
+}
+
 export const inicial = {
+  usarLogo: false,
   responsable: "",
   domicilioPrivacidad: "",
   correoPrivacidad: "",

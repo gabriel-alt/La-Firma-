@@ -111,8 +111,28 @@ test("Tema del visitante, sistema y persistencia antes de Vue", async ({
   await page.setViewportSize({ width: 360, height: 810 });
   await page.goto("/");
   const tema = page.getByLabel("Tema de visualización");
+  async function comprobarMenus() {
+    const texto = await page
+      .locator("body")
+      .evaluate((el) => getComputedStyle(el).color);
+    const errores = await page.locator("select, select option").evaluateAll(
+      (elementos, esperado) =>
+        elementos
+          .filter((el) => {
+            const estilo = getComputedStyle(el);
+            return (
+              estilo.color !== esperado ||
+              estilo.backgroundColor === estilo.color
+            );
+          })
+          .map((el) => el.textContent.trim()),
+      texto,
+    );
+    expect(errores).toEqual([]);
+  }
   await tema.selectOption("oscuro");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await comprobarMenus();
   await page.route("**/*.js", (r) => r.abort());
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute(
@@ -124,6 +144,7 @@ test("Tema del visitante, sistema y persistencia antes de Vue", async ({
   await expect(tema).toHaveValue("oscuro");
   await tema.selectOption("claro");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  await comprobarMenus();
   const fondo = () =>
     page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
   const claro = await fondo();

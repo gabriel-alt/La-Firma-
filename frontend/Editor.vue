@@ -6,6 +6,7 @@ import {
   campos,
   destinos,
   imagenes,
+  iconos,
   redes,
   perfilValido,
 } from "./contenido.js";
@@ -38,6 +39,18 @@ onMounted(() =>
     s.value = await leer();
   }),
 );
+function actualizarIconos(sitio) {
+  document.head
+    .querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]')
+    .forEach((el) => el.remove());
+  for (const atributos of iconos(sitio)) {
+    document.head.append(
+      Object.assign(document.createElement("link"), atributos, {
+        type: "image/png",
+      }),
+    );
+  }
+}
 function guardar() {
   for (const [nombre, host] of Object.entries(redes)) {
     if (!perfilValido(s.value.redes[nombre], host)) {
@@ -49,6 +62,7 @@ function guardar() {
   props.ejecutar(async () => {
     await props.api("sitio", "PUT", s.value);
     aplicar(s.value);
+    actualizarIconos(s.value);
   }, "Sitio publicado.");
 }
 function recurso(k, e) {
@@ -57,7 +71,9 @@ function recurso(k, e) {
   if (!e && !confirm("¿Restaurar la imagen predeterminada?")) return;
   props.ejecutar(async () => {
     await props.api("recursos/" + k, file ? "PUT" : "DELETE", file);
-    s.value.archivos = (await leer()).archivos;
+    const publicado = await leer();
+    s.value.archivos = publicado.archivos;
+    actualizarIconos(publicado);
     if (e) e.target.value = "";
   }, "Imagen actualizada.");
 }
@@ -71,7 +87,32 @@ function recurso(k, e) {
     <details>
       <summary>Imágenes y logotipo</summary>
       <div v-for="(nombre, k) in imagenes" :key="k">
-        <img v-if="s.archivos[k]" :src="s.archivos[k]" :alt="nombre" />
+        <template v-if="k === 'favicon'">
+          <strong>Favicon</strong>
+          <label class="check">
+            <input type="checkbox" v-model="s.usarLogo" />
+            Usar el logotipo como favicon
+          </label>
+          <p>
+            Publica los cambios para aplicar esta opción. Tu favicon
+            personalizado se conserva.
+          </p>
+          <img
+            v-if="iconos(s).length"
+            class="icono"
+            :src="iconos(s)[0].href"
+            alt="Vista previa del favicon"
+          />
+          <p v-else>
+            {{
+              s.usarLogo
+                ? "Sube un logotipo para mostrarlo en la pestaña."
+                : "Sin favicon personalizado."
+            }}
+          </p>
+          <p>Recomendamos un PNG cuadrado de 512 × 512 px.</p>
+        </template>
+        <img v-else-if="s.archivos[k]" :src="s.archivos[k]" :alt="nombre" />
         <label
           >{{ nombre
           }}<input
@@ -80,7 +121,11 @@ function recurso(k, e) {
             @change="recurso(k, $event)"
         /></label>
         <button v-if="s.archivos[k]" @click="recurso(k)">
-          Restaurar imagen
+          {{
+            k === "favicon"
+              ? "Quitar favicon personalizado"
+              : "Restaurar imagen"
+          }}
         </button>
       </div>
       <p>
@@ -326,6 +371,11 @@ img {
 .check {
   display: flex;
   align-items: center;
+}
+.icono {
+  width: 32px;
+  height: 32px;
+  background: var(--linea);
 }
 .check input {
   width: 20px;

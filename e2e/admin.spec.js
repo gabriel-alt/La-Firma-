@@ -82,6 +82,33 @@ test("Activación, publicación, fotos, seguimiento y permisos", async ({
     "Una nueva portada",
   );
   await page.getByText("Imágenes y logotipo").click();
+  const vista = page.getByAltText("Vista previa del favicon");
+  const subirIcono = page.getByLabel("Favicon personalizado", { exact: true });
+  await subirIcono.setInputFiles(archivo);
+  await expect(vista).toHaveAttribute("src", /favicon\/32\.png\?v=/);
+  const anterior = await vista.getAttribute("src");
+  await subirIcono.setInputFiles(archivo);
+  await expect(vista).not.toHaveAttribute("src", anterior);
+  await page.getByLabel("Logotipo", { exact: true }).setInputFiles(archivo);
+  await expect(page.getByAltText("Logotipo", { exact: true })).toBeVisible();
+  await page.getByLabel("Usar el logotipo como favicon").check();
+  await expect(vista).toHaveAttribute("src", /logo\/32\.png/);
+  await click("Publicar cambios");
+  await expect(page.getByText("Sitio publicado.")).toBeVisible();
+  const html = await (await request.get("/privacidad")).text();
+  for (const lado of [32, 180, 192]) {
+    const href = await page
+      .locator(`link[sizes="${lado}x${lado}"]`)
+      .getAttribute("href");
+    expect(href).toContain("/logo/");
+    expect(html).toContain(href);
+    const png = await (await request.get(href)).body();
+    expect(await sharp(png).metadata()).toMatchObject({
+      format: "png",
+      width: lado,
+      height: lado,
+    });
+  }
   await page.getByLabel("Foto de portada").setInputFiles(archivo);
   await expect(page.getByText("Imagen actualizada.")).toBeVisible();
   const recurso = (await (await request.get("/api/sitio")).json()).archivos

@@ -89,6 +89,12 @@ textarea {
   background: var(--tarjeta);
   padding: 10px 13px;
 }
+select,
+select option,
+select optgroup {
+  color: var(--texto);
+  background-color: var(--tarjeta);
+}
 button {
   cursor: pointer;
   justify-content: center;
@@ -239,12 +245,12 @@ h3 a:after {
   position: absolute;
   inset: 0;
 }
-h3 a:hover {
-  background: var(--tarjeta);
-  color: var(--detalle);
+article:has(h3 a:is(:hover, :focus-visible)) {
+  --realce: light-dark(var(--principal), var(--acento));
+  border-color: color-mix(in srgb, var(--realce) 75%, var(--texto));
 }
-article:has(h3 a:hover) {
-  border-color: #9cae9f;
+article h3 a:is(:hover, :focus-visible) {
+  color: color-mix(in srgb, var(--realce) 45%, var(--texto));
 }
 .datos {
   padding-top: 14px;

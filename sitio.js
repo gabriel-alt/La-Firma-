@@ -20,6 +20,7 @@ const texto = (n) => z.string().trim().min(1).max(n);
 const destino = z.enum(Object.keys(destinos));
 const hex = z.string().regex(/^#[a-f0-9]{6}$/i);
 const schema = z.object({
+  usarLogo: z.boolean().default(false),
   responsable: z.string().trim().max(180).default(""),
   domicilioPrivacidad: z.string().trim().max(350).default(""),
   correoPrivacidad: z.union([z.email().max(150), z.literal("")]).default(""),
@@ -96,6 +97,33 @@ export function contenido(db) {
   };
 }
 export function publico(app, db, demo = false) {
+  const iconos = new Map();
+  app.get("/api/recursos/:nombre/:lado.png", async (req, res) => {
+    const { nombre, lado } = req.params;
+    if (
+      !["logo", "favicon"].includes(nombre) ||
+      !["32", "180", "192"].includes(lado)
+    )
+      return res.sendStatus(404);
+    const r = db
+      .prepare("SELECT version, foto FROM recursos WHERE nombre=?")
+      .get(nombre);
+    if (!r) return res.sendStatus(404);
+    const clave = nombre + lado;
+    let icono = iconos.get(clave);
+    if (icono?.version !== r.version) {
+      const png = await sharp(Buffer.from(r.foto))
+        .resize(Number(lado), Number(lado), {
+          fit: "contain",
+          background: "#00000000",
+        })
+        .png()
+        .toBuffer();
+      icono = { version: r.version, png };
+      iconos.set(clave, icono);
+    }
+    res.type("png").send(icono.png);
+  });
   app.get("/api/sitio", (req, res) => res.json({ ...contenido(db), demo }));
   app.get("/api/recursos/:nombre", (req, res) => {
     const r = db
@@ -135,12 +163,12 @@ export function editor(api, db) {
         foto = await img
           .rotate()
           .resize({
-            width: nombre === "logo" ? 640 : 2200,
-            height: 1500,
+            width: nombre === "favicon" ? 512 : nombre === "logo" ? 640 : 2200,
+            height: nombre === "favicon" ? 512 : 1500,
             fit: "inside",
             withoutEnlargement: true,
           })
-          .webp({ quality: 87 })
+          .webp({ quality: 87, lossless: nombre === "favicon" })
           .toBuffer();
       } catch {
         return res.sendStatus(400);

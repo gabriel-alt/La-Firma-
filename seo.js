@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { listar } from "./admin.js";
 import { contenido } from "./sitio.js";
+import { iconos } from "./frontend/contenido.js";
 import { ruta, metadatos } from "./frontend/inmuebles.js";
 const esc = (s) =>
   s
@@ -61,6 +62,13 @@ export function seo(app, db, demo = false) {
         "utf8",
       );
       const s = contenido(db);
+      const enlaces = iconos(s)
+        .map(
+          ({ rel, sizes, href }) =>
+            `<link rel="${rel}" type="image/png" sizes="${sizes}" href="${esc(href)}">`,
+        )
+        .join("\n");
+      html = html.replace("</head>", () => enlaces + "</head>");
       const estilo = Object.entries(variables(s))
         .map(([k, v]) => k + ":" + v)
         .join(";");

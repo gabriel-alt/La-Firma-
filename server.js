@@ -49,7 +49,7 @@ export function servidor(db, codigo, demo = false) {
       res.set("X-Robots-Tag", "noindex, nofollow, noarchive");
       if (!["GET", "HEAD"].includes(req.method)) return res.sendStatus(405);
       if (
-        !/^\/(?:privacidad|index\.html|veracruz\.webp|assets\/[\w.-]+|(?:venta|renta)\/[\w-]+|propiedades\/\d+|api\/(?:propiedades|sitio|fotos\/\d+|recursos\/(?:portada|empresa|logo)))?$/.test(
+        !/^\/(?:privacidad|index\.html|veracruz\.webp|assets\/[\w.-]+|(?:venta|renta)\/[\w-]+|propiedades\/\d+|api\/(?:propiedades|sitio|fotos\/\d+|recursos\/(?:portada|empresa|(?:logo|favicon)(?:\/(?:32|180|192)\.png)?)))?$/.test(
           req.path,
         )
       )
