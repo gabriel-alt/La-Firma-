@@ -214,18 +214,16 @@ export function panel(db, codigo) {
       .safeParse(req.body);
     if (!valid.success) {
       const [fila, campo] = valid.error.issues[0].path;
-      return res
-        .status(400)
-        .json({
-          error:
-            typeof fila === "number"
-              ? "Fila " +
-                (fila + 2) +
-                ": revisa " +
-                campo +
-                ". No se importaron registros."
-              : "Se requieren de 1 a 100 filas.",
-        });
+      return res.status(400).json({
+        error:
+          typeof fila === "number"
+            ? "Fila " +
+              (fila + 2) +
+              ": revisa " +
+              campo +
+              ". No se importaron registros."
+            : "Se requieren de 1 a 100 filas.",
+      });
     }
     db.exec("BEGIN");
     try {
@@ -352,5 +350,12 @@ export function listar(db, privada = false) {
  FROM propiedades p WHERE activa=1 OR ? ORDER BY id DESC`,
     )
     .all(Number(privada))
-    .map((p) => ({ ...p, fotos: JSON.parse(p.fotos) }));
+    .map((p) => ({
+      ...p,
+      disponibilidad:
+        !privada && p.disponibilidad === "Sin verificar"
+          ? null
+          : p.disponibilidad,
+      fotos: JSON.parse(p.fotos),
+    }));
 }

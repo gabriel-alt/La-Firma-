@@ -10,6 +10,7 @@ const props = defineProps({
   precio: String,
   previa: Boolean,
   demo: Boolean,
+  sitio: Object,
   lista: { type: Array, default: () => [] },
   marca: { type: String, default: "La Firma" },
   aviso: String,
@@ -117,12 +118,12 @@ async function guardar(e) {
       error.value =
         r.status === 400
           ? "Revisa los datos de contacto."
-          : "No se pudo guardar. Intenta de nuevo.";
+          : "No pudimos recibir tu consulta. Intenta de nuevo.";
       estado.value = "";
     } else estado.value = "ok";
   } catch {
     estado.value = "";
-    error.value = "No hay conexión con el servidor.";
+    error.value = "Revisa tu conexión e intenta de nuevo.";
   }
 }
 </script>
@@ -187,12 +188,18 @@ async function guardar(e) {
             </button>
           </div>
         </section>
-        <template v-else
-          ><Paisaje :item="item.id ? item : { ...item, id: 0 }" />
-          <p>Imagen ilustrativa</p></template
-        >
+        <Paisaje v-else :item="item.id ? item : { ...item, id: 0 }" />
         <div v-show="!ampliada">
-          <small>{{ item.operacion }} · {{ item.disponibilidad }}</small>
+          <small
+            >{{ item.operacion
+            }}<template
+              v-if="
+                item.disponibilidad && item.disponibilidad !== 'Sin verificar'
+              "
+            >
+              · {{ item.disponibilidad }}</template
+            ></small
+          >
           <h2 id="titulo">{{ item.titulo.toLowerCase() }}</h2>
           <strong>{{ precio }} MXN</strong>
           <div class="datos">
@@ -213,7 +220,7 @@ async function guardar(e) {
               {{ item.ubicacion }}</a
             >
           </p>
-          <p>{{ aviso }}</p>
+          <p v-if="aviso?.trim()">{{ aviso }}</p>
           <template v-if="!previa">
             <div class="acciones">
               <button @click="copiar"><Copy /> Copiar enlace</button
@@ -260,7 +267,8 @@ async function guardar(e) {
           </template>
         </div>
       </div>
-      <aside v-if="!ampliada && !previa">
+      <aside v-if="!ampliada && !previa && (!demo || item.whatsapp)">
+        <b v-if="demo">Consulta el precio y la disponibilidad por WhatsApp</b>
         <Red
           nombre="WhatsApp"
           v-if="item.whatsapp"
@@ -272,49 +280,62 @@ async function guardar(e) {
             encodeURIComponent('Solicito informes de ' + compartirTexto)
           "
         />
-        <p v-if="demo">
-          Vista de demostración. El formulario de informes está desactivado.
-        </p>
-        <p role="status" v-else-if="estado === 'ok'">
-          Consulta guardada localmente.
-        </p>
-        <form v-else @submit.prevent="guardar">
-          <b>Solicitar informes</b>
-          <label
-            >Nombre completo<input
-              name="nombre"
-              autocomplete="name"
-              required
-              maxlength="120"
-          /></label>
-          <label
-            >Correo<input
-              name="correo"
-              type="email"
-              autocomplete="email"
-              required
-              maxlength="254"
-          /></label>
-          <label
-            >Teléfono opcional<input
-              name="telefono"
-              type="tel"
-              autocomplete="tel"
-              maxlength="30"
-          /></label>
-          <label
-            >Mensaje<textarea
-              name="mensaje"
-              required
-              maxlength="2000"
-            ></textarea>
-          </label>
-          <p>Tu mensaje se enviará al equipo de la inmobiliaria.</p>
-          <p v-if="error" role="alert">{{ error }}</p>
-          <button :disabled="estado === 'enviando'">
-            {{ estado === "enviando" ? "Guardando…" : "Guardar consulta" }}
-          </button>
-        </form>
+        <template v-if="!demo">
+          <p role="status" v-if="estado === 'ok'">
+            Gracias. Recibimos tu consulta.
+          </p>
+          <form v-else @submit.prevent="guardar">
+            <b>Consulta el precio y la disponibilidad</b>
+            <label
+              >Nombre completo<input
+                name="nombre"
+                autocomplete="name"
+                required
+                maxlength="120"
+            /></label>
+            <label
+              >Correo<input
+                name="correo"
+                type="email"
+                autocomplete="email"
+                required
+                maxlength="254"
+            /></label>
+            <label
+              >Teléfono opcional<input
+                name="telefono"
+                type="tel"
+                autocomplete="tel"
+                maxlength="30"
+            /></label>
+            <label
+              >Mensaje<textarea
+                name="mensaje"
+                required
+                maxlength="2000"
+              ></textarea>
+            </label>
+            <p v-if="sitio">
+              {{ sitio.responsable || sitio.marca
+              }}<template v-if="sitio.domicilioPrivacidad || sitio.direccion"
+                >, con domicilio en
+                {{ sitio.domicilioPrivacidad || sitio.direccion }}</template
+              >, usa tu nombre, correo, teléfono opcional, mensaje y referencia
+              del inmueble para atender tu consulta y darle seguimiento. Para
+              limitar su uso o divulgación, consulta los medios de contacto del
+              <a href="/privacidad" target="_blank" rel="noopener"
+                >Aviso de privacidad</a
+              >.
+            </p>
+            <p v-if="error" role="alert">{{ error }}</p>
+            <button :disabled="estado === 'enviando'">
+              {{ estado === "enviando" ? "Enviando…" : "Enviar consulta" }}
+            </button>
+          </form>
+        </template>
+        <a v-if="demo" href="/privacidad" target="_blank" rel="noopener"
+          >Aviso de privacidad</a
+        >
       </aside>
     </div>
     <section v-if="!ampliada && otras.length" class="otras">
@@ -369,6 +390,8 @@ async function guardar(e) {
   gap: 28px;
 }
 aside {
+  display: grid;
+  gap: 12px;
   background: var(--fondo);
   padding: 18px;
   border-radius: var(--radio);

@@ -20,6 +20,10 @@ const texto = (n) => z.string().trim().min(1).max(n);
 const destino = z.enum(Object.keys(destinos));
 const hex = z.string().regex(/^#[a-f0-9]{6}$/i);
 const schema = z.object({
+  responsable: z.string().trim().max(180).default(""),
+  domicilioPrivacidad: z.string().trim().max(350).default(""),
+  correoPrivacidad: z.union([z.email().max(150), z.literal("")]).default(""),
+  privacidad: texto(10000).default(inicial.privacidad),
   principal: hex.default(apariencia.principal),
   claro: hex.refine((v) => luminancia(v) >= 0.65).default(apariencia.claro),
   oscuro: hex.refine((v) => luminancia(v) <= 0.09).default(apariencia.oscuro),

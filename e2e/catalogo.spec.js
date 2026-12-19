@@ -36,6 +36,9 @@ for (const width of [360, 768, 1440]) {
     await page.getByRole("button", { name: "Favoritos (1)" }).click();
     await expect(cards).toHaveCount(1);
     await page.locator("h3 a").click();
+    await expect(page.locator("body")).not.toContainText(
+      /Catálogo histórico|Sin verificar|Imagen ilustrativa|Vista de demostración/i,
+    );
     for (const red of ["Facebook", "X", "LinkedIn"]) {
       const href = await page
         .getByRole("link", { name: "Compartir en " + red, exact: true })
@@ -45,8 +48,10 @@ for (const width of [360, 768, 1440]) {
     await page.getByLabel("Nombre completo").fill("Prueba");
     await page.getByLabel("Correo").fill("test@example.org");
     await page.getByLabel("Mensaje").fill("Detalles");
-    await page.getByText("Guardar consulta").click();
-    await expect(page.getByText("Consulta guardada localmente.")).toBeVisible();
+    await page.getByText("Enviar consulta").click();
+    await expect(
+      page.getByText("Gracias. Recibimos tu consulta."),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
@@ -129,4 +134,21 @@ test("Tema del visitante, sistema y persistencia antes de Vue", async ({
   expect(await fondo()).toBe(claro);
   await tema.selectOption("");
   await expect(page.locator("html")).not.toHaveAttribute("data-preferencia");
+});
+
+test("Aviso de privacidad desde el pie y la ficha", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("footer").getByText("Aviso de privacidad").click();
+  await expect(page.locator("h1")).toHaveText("Aviso de privacidad");
+  await expect(page.getByText(/derechos ARCO/)).toBeVisible();
+  await page.goto("/propiedades/1");
+  await page.getByLabel("Mensaje").fill("Quiero conocer la casa");
+  const popup = page.waitForEvent("popup");
+  await page.locator("dialog").getByText("Aviso de privacidad").click();
+  const aviso = await popup;
+  await expect(aviso.locator("h1")).toHaveText("Aviso de privacidad");
+  await aviso.close();
+  await expect(page.getByLabel("Mensaje")).toHaveValue(
+    "Quiero conocer la casa",
+  );
 });

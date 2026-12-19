@@ -90,6 +90,51 @@ function recurso(k, e) {
     </details>
     <form @submit.prevent="guardar">
       <Apariencia v-model="s" />
+      <details>
+        <summary>Aviso de privacidad</summary>
+        <p>
+          Confirma la identidad y el domicilio del responsable, el canal para
+          solicitudes y las prácticas de tu negocio antes de publicar. Los
+          campos vacíos usan los datos de contacto del sitio.
+        </p>
+        <label
+          >Nombre legal del responsable<input
+            v-model.trim="s.responsable"
+            maxlength="180"
+            :placeholder="s.marca"
+        /></label>
+        <label
+          >Domicilio del responsable<input
+            v-model.trim="s.domicilioPrivacidad"
+            maxlength="350"
+            :placeholder="s.direccion"
+        /></label>
+        <label
+          >Correo de privacidad<input
+            v-model.trim="s.correoPrivacidad"
+            type="email"
+            maxlength="150"
+            :placeholder="s.correo"
+        /></label>
+        <p v-if="!s.domicilioPrivacidad && !s.direccion">
+          Falta registrar el domicilio del responsable.
+        </p>
+        <label
+          >Texto del aviso<textarea
+            v-model="s.privacidad"
+            rows="15"
+            maxlength="10000"
+            required
+          ></textarea>
+        </label>
+        <p>
+          Separa los apartados con una línea vacía. Escribe el título y el texto
+          en líneas distintas.
+        </p>
+        <a href="/privacidad" target="_blank" rel="noopener"
+          >Ver aviso publicado</a
+        >
+      </details>
       <details id="canales">
         <summary>Redes sociales</summary>
         <p>
@@ -120,6 +165,11 @@ function recurso(k, e) {
             v-model="s[k]"
             :maxlength="k === 'historia' ? 1800 : k === 'aviso' ? 500 : 220"
             :required="k !== 'aviso'"
+            :placeholder="
+              k === 'aviso'
+                ? 'Opcional. Déjalo vacío para ocultarlo en el catálogo y las fichas.'
+                : undefined
+            "
           ></textarea>
           <input
             v-else

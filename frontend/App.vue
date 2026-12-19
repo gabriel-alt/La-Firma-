@@ -234,7 +234,7 @@ const precio = (p) =>
       <h2 class="catalogo-title">
         {{ solo ? "Mis favoritos" : sitio.catalogo }}
       </h2>
-      <p>{{ sitio.aviso }}</p>
+      <p v-if="sitio.aviso?.trim()">{{ sitio.aviso }}</p>
     </div>
     <section aria-label="Filtros" class="busqueda">
       <label
@@ -353,9 +353,9 @@ const precio = (p) =>
             <Heart />
           </button>
           <div class="info">
-            <small>{{ p.disponibilidad }}</small><strong>{{
-              precio(p)
-            }}</strong>
+            <small v-if="p.disponibilidad">{{
+              p.disponibilidad
+            }}</small><strong>{{ precio(p) }}</strong>
             <h3>
               <a :href="ruta(p)" @click.exact.prevent="mostrar(p)">
                 {{ p.titulo.toLowerCase() }} <ArrowUpRight />
@@ -380,6 +380,7 @@ const precio = (p) =>
       :marca="sitio.marca"
       :aviso="sitio.aviso"
       :demo="sitio.demo"
+      :sitio="sitio"
       @abrir="mostrar"
       :precio="precio(actual)"
       @cerrar="cerrar"
@@ -399,6 +400,7 @@ const precio = (p) =>
       <a href="#catalogo">{{ sitio.enlaceCatalogo }}</a><a href="#inicio">{{
         sitio.inicio
       }}</a>
+      <a href="/privacidad">Aviso de privacidad</a>
       <hr />
       <div class="pie-marca">
         <b>{{ sitio.marca }}</b>

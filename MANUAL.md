@@ -169,6 +169,10 @@ Entra como administrador y abre **Sitio**. Los asesores no pueden editar esta se
 - Pulsa **Publicar cambios** antes de cambiar de pestaña. Abre la portada en otra ventana y recarga. El guardado reemplaza la configuración anterior. Evita editar desde dos ventanas a la vez. No hay historial de versiones.
 - SQLite conserva los recursos personalizados y los textos. El diseño y los controles funcionales se mantienen en Vue. La portada inicial es ilustrativa, no corresponde a una propiedad del inventario.
 
+### Aviso de privacidad
+
+En **Sitio → Aviso de privacidad**, completa el nombre legal y el domicilio del responsable, el correo de privacidad y el contenido del aviso. Revisa el texto genérico con quien atiende las solicitudes de datos personales antes de recabar datos reales. Verifica que coincida con las finalidades, proveedores, transferencias y plazos de conservación de la empresa. Sin valores específicos se usan la marca y los datos de contacto públicos. En el formulario aparece un resumen con enlace al aviso completo en /privacidad. Guarda una copia de cada versión publicada.
+
 ### Resumen administrativo
 
 Al iniciar sesión como administrador verás las publicaciones actuales, las vistas de portada y fichas, las consultas y el número de correos distintos. Elige 7 o 30 días incluyendo hoy en UTC. El gráfico cuenta aperturas, incluidas recargas y visitas repetidas. El contador comienza al instalar esta versión. Solo se almacena un total por día y propiedad. Puede omitir visitas sin JavaScript o con bloqueos de red.
@@ -195,6 +199,7 @@ Al iniciar sesión como administrador verás las publicaciones actuales, las vis
 #### Búsqueda y galería
 
 - En **Más filtros** selecciona zona, mínimo de recámaras y baños, y un intervalo de superficie en m². Se aplican junto con ubicación, operación, tipo, favoritos y precio. Limpiar restablece todos los filtros.
+- El campo **Sitio → Catálogo → Aviso público** es opcional. Si queda vacío, se oculta en el catálogo y las fichas. El estado «Sin verificar» solo se muestra en el panel. Los demás estados se publican en el catálogo y las fichas.
 - La zona se toma de la ubicación pública. Cuando falta, se intenta extraer del título histórico. Al indicar un límite de superficie, los registros sin ese dato quedan excluidos. Usa la superficie verificada del editor de propiedades.
 - Para recorrer las fotos usa las flechas del teclado, desliza sobre la imagen o selecciona una miniatura. Pulsa la foto para ampliarla. Escape vuelve a la ficha.
 

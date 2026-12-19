@@ -1,9 +1,10 @@
 import { DatabaseSync } from "node:sqlite";
 import { servidor } from "../server.js";
+import { versionActual } from "../db.js";
 const db = new DatabaseSync(process.env.DB_PATH || "firma.sqlite", {
   readOnly: true,
 });
-if (db.prepare("PRAGMA user_version").get().user_version !== 4)
+if (db.prepare("PRAGMA user_version").get().user_version !== versionActual)
   throw Error(
     "Primero inicia la aplicación principal para actualizar la base.",
   );

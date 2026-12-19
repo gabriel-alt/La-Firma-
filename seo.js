@@ -49,6 +49,7 @@ export function seo(app, db, demo = false) {
       "/",
       "/index.html",
       "/admin",
+      "/privacidad",
       "/propiedades/:id",
       "/venta/:slug",
       "/renta/:slug",
@@ -74,6 +75,28 @@ export function seo(app, db, demo = false) {
       );
       if (req.path.startsWith("/admin"))
         return res.set("X-Robots-Tag", "noindex").send(html);
+      if (req.path === "/privacidad") {
+        const { render } = await import("./dist-ssr/entrada-servidor.js");
+        const inicio = { privacidad: true, sitio: s };
+        const aviso = await render(inicio);
+        const estado = JSON.stringify(inicio).replaceAll("<", "\\u003c");
+        return res.send(
+          html
+            .replace(
+              /<title>.*?<\/title>/,
+              () => "<title>Aviso de privacidad · " + esc(s.marca) + "</title>",
+            )
+            .replace(
+              '<div id="app"></div>',
+              () =>
+                '<div id="app">' +
+                aviso +
+                '</div><script type="application/json" id="estado-inicial">' +
+                estado +
+                "</script>",
+            ),
+        );
+      }
       const lista = listar(db);
       const id = req.params.id || req.params.slug?.match(/-(\d+)$/)?.[1];
       const p = lista.find((i) => String(i.id) === id);

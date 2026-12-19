@@ -1,10 +1,11 @@
 ﻿import catalogo from "./catalogo.json" with { type: "json" };
 import { DatabaseSync } from "node:sqlite";
+export const versionActual = 5;
 export function abrir(path) {
   const db = new DatabaseSync(path);
   try {
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (version > 4) throw Error("Versión incompatible");
+    if (version > versionActual) throw Error("Versión incompatible");
     if (!version) {
       db.exec(`BEGIN;
     CREATE TABLE propiedades (
@@ -52,6 +53,16 @@ CREATE TABLE historial(id INTEGER PRIMARY KEY,propiedad INTEGER REFERENCES propi
 CREATE INDEX historial_inmueble ON historial(propiedad,id);
 CREATE INDEX consultas_propiedad ON consultas(propiedad,fecha);
 PRAGMA user_version=4; COMMIT;`);
+    if (version < 5) {
+      // Retirar únicamente el aviso original, sin sobrescribir textos del administrador.
+      db.exec("BEGIN");
+      db.prepare(
+        "UPDATE sitio SET datos=json_set(datos, '$.aviso', '') WHERE id=1 AND json_extract(datos, '$.aviso')=?",
+      ).run(
+        "Catálogo histórico · Precios en MXN y disponibilidad sin verificar. Las ilustraciones y la portada son de referencia.",
+      );
+      db.exec("PRAGMA user_version=5; COMMIT");
+    }
     return db;
   } catch (error) {
     db.close();

@@ -56,6 +56,13 @@ test("Activación, publicación, fotos, seguimiento y permisos", async ({
   await expect(page.getByText("123 m²")).toBeVisible();
   await click("Cerrar");
   await click("Sitio");
+  await page
+    .locator("summary")
+    .filter({ hasText: "Aviso de privacidad" })
+    .click();
+  await fill("Nombre legal del responsable", "Empresa de prueba");
+  await fill("Domicilio del responsable", "Calle de prueba 12");
+  await fill("Correo de privacidad", "privacidad@example.org");
   await page.getByText("Apariencia y colores").click();
   await click("Manglar");
   await page.getByLabel("Tema predeterminado").selectOption("oscuro");
@@ -67,6 +74,10 @@ test("Activación, publicación, fotos, seguimiento y permisos", async ({
   await fill("Instagram", "https://www.instagram.com/perfil");
   await click("Publicar cambios");
   await expect(page.getByText("Sitio publicado.")).toBeVisible();
+  const avisoPrivacidad = await (await request.get("/privacidad")).text();
+  expect(avisoPrivacidad).toContain("Empresa de prueba");
+  expect(avisoPrivacidad).toContain("Calle de prueba 12");
+  expect(avisoPrivacidad).toContain("mailto:privacidad@example.org");
   expect((await (await request.get("/api/sitio")).json()).titulo).toBe(
     "Una nueva portada",
   );

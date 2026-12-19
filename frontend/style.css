@@ -264,6 +264,73 @@ dialog {
 dialog::backdrop {
   background: #10292399;
 }
+@media screen {
+  html:has(dialog.ficha[open]) {
+    overflow: hidden;
+  }
+  dialog.ficha::backdrop {
+    background: light-dark(#08183255, #02081888);
+  }
+  dialog.ficha:not(.ampliada) {
+    box-shadow:
+      0 24px 80px #04112745,
+      inset 0 1px #ffffff45;
+  }
+}
+@media screen and (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    dialog.ficha::backdrop {
+      -webkit-backdrop-filter: blur(12px) saturate(125%);
+      backdrop-filter: blur(12px) saturate(125%);
+    }
+    dialog.ficha:not(.ampliada) {
+      background:
+        linear-gradient(
+          135deg,
+          light-dark(#ffffff70, #ffffff0d),
+          transparent 56%
+        ),
+        color-mix(in srgb, var(--tarjeta) var(--vidrio, 78%), transparent);
+      border-color: light-dark(#ffffffc9, #ffffff40);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+    }
+    dialog.ficha:not(.ampliada) .cab {
+      background: color-mix(in srgb, var(--tarjeta) 90%, transparent);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+      margin-inline: clamp(-32px, -3vw, -14px);
+      padding-inline: clamp(14px, 3vw, 32px);
+      border-bottom: 1px solid #ffffff38;
+      margin-bottom: 12px;
+    }
+    dialog.ficha aside,
+    dialog.ficha .recomendaciones button:not(:hover) {
+      background: color-mix(in srgb, var(--tarjeta) 62%, transparent);
+      border: 1px solid light-dark(#ffffffc9, #ffffff30);
+    }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  dialog.ficha {
+    --vidrio: 88%;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  dialog.ficha:modal {
+    animation: abrir-ficha 200ms ease-out;
+  }
+  @keyframes abrir-ficha {
+    from {
+      opacity: 0.65;
+      transform: translateY(8px) scale(0.99);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
 dialog h2 {
   text-transform: capitalize;
   margin: 18px 0 8px;

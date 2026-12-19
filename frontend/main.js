@@ -2,7 +2,9 @@
 import "./style.css";
 const { default: Page } = await (location.pathname === "/admin"
   ? import("./Admin.vue")
-  : import("./App.vue"));
+  : location.pathname === "/privacidad"
+    ? import("./Privacidad.vue")
+    : import("./App.vue"));
 const datos = document.getElementById("estado-inicial");
 if (datos)
   createSSRApp(Page, { inicio: JSON.parse(datos.textContent) }).mount("#app");

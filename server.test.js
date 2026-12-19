@@ -143,3 +143,47 @@ test("El modo de demostración solo expone lecturas públicas", async (t) => {
     13,
   );
 });
+
+test("Solo se retira el aviso predeterminado y se conserva el estado interno", async (t) => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { listar } = await import("./admin.js");
+  const { contenido } = await import("./sitio.js");
+  const dir = mkdtempSync(join(tmpdir(), "aviso-firma-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, "datos.sqlite");
+  const anterior =
+    "Catálogo histórico · Precios en MXN y disponibilidad sin verificar. Las ilustraciones y la portada son de referencia.";
+  const propio = "Atención con cita previa.";
+  for (const aviso of [anterior, propio]) {
+    const db = abrir(path);
+    db.prepare("INSERT OR REPLACE INTO sitio VALUES(1,?)").run(
+      JSON.stringify({ marca: "Mi empresa", aviso }),
+    );
+    db.exec("PRAGMA user_version=4");
+    db.close();
+    const actualizado = abrir(path);
+    try {
+      assert.equal(
+        contenido(actualizado).aviso,
+        aviso === anterior ? "" : propio,
+      );
+      assert.equal(contenido(actualizado).marca, "Mi empresa");
+      assert.equal(
+        listar(actualizado, true)[0].disponibilidad,
+        "Sin verificar",
+      );
+      assert.equal(listar(actualizado)[0].disponibilidad, null);
+      actualizado.exec(
+        "UPDATE propiedades SET disponibilidad='Apartada' WHERE id=1",
+      );
+      assert.equal(
+        listar(actualizado).find((p) => p.id === 1).disponibilidad,
+        "Apartada",
+      );
+    } finally {
+      actualizado.close();
+    }
+  }
+});
