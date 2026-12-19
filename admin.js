@@ -145,7 +145,7 @@ export function panel(db, codigo) {
     res.json(
       db
         .prepare(
-          "SELECT c.*,p.titulo FROM consultas c JOIN propiedades p ON p.id=c.propiedad ORDER BY c.id DESC",
+          "SELECT c.*,coalesce(p.titulo,'Asesoría') AS titulo FROM consultas c LEFT JOIN propiedades p ON p.id=c.propiedad ORDER BY c.id DESC",
         )
         .all(),
     ),

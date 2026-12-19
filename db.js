@@ -1,6 +1,6 @@
 ﻿import catalogo from "./catalogo.json" with { type: "json" };
 import { DatabaseSync } from "node:sqlite";
-export const versionActual = 5;
+export const versionActual = 6;
 export function abrir(path) {
   const db = new DatabaseSync(path);
   try {
@@ -62,6 +62,33 @@ PRAGMA user_version=4; COMMIT;`);
         "Catálogo histórico · Precios en MXN y disponibilidad sin verificar. Las ilustraciones y la portada son de referencia.",
       );
       db.exec("PRAGMA user_version=5; COMMIT");
+    }
+    if (version < 6) {
+      db.exec(`BEGIN;
+CREATE TABLE nuevas_consultas (
+  id INTEGER PRIMARY KEY, propiedad INTEGER REFERENCES propiedades(id),
+  nombre TEXT NOT NULL, correo TEXT NOT NULL, telefono TEXT NOT NULL,
+  mensaje TEXT NOT NULL, fecha TEXT DEFAULT CURRENT_TIMESTAMP,
+  estado TEXT NOT NULL DEFAULT 'Nueva', notas TEXT NOT NULL DEFAULT '',
+  notificacion TEXT
+) STRICT;
+INSERT INTO nuevas_consultas(id,propiedad,nombre,correo,telefono,mensaje,fecha,estado,notas)
+SELECT id,propiedad,nombre,correo,telefono,mensaje,fecha,estado,notas FROM consultas;
+DROP TABLE consultas;
+ALTER TABLE nuevas_consultas RENAME TO consultas;
+CREATE INDEX consultas_propiedad ON consultas(propiedad,fecha);`);
+      const fila = db.prepare("SELECT datos FROM sitio WHERE id=1").get();
+      if (fila) {
+        const datos = JSON.parse(fila.datos);
+        for (const servicio of datos.servicios || []) {
+          if (servicio.nombre === "Asesoría" && servicio.destino === "contacto")
+            servicio.destino = "asesoria";
+        }
+        db.prepare("UPDATE sitio SET datos=? WHERE id=1").run(
+          JSON.stringify(datos),
+        );
+      }
+      db.exec("PRAGMA user_version=6; COMMIT");
     }
     return db;
   } catch (error) {

@@ -234,6 +234,20 @@ summary {
   padding-bottom: 70px;
 }
 @media (max-width: 1080px) {
+  :global(html:has(.landing)) {
+    scroll-padding-top: 90px;
+  }
+  .hero {
+    isolation: auto;
+    padding-top: 82px;
+  }
+  .fondo,
+  .hero:after {
+    z-index: 0;
+  }
+  .copy {
+    position: relative;
+  }
   .centro {
     width: 90%;
   }
@@ -241,8 +255,22 @@ summary {
     display: flex;
   }
   .top {
+    position: fixed;
+    z-index: 20;
+    inset: 0 0 auto;
+    padding-inline: 5%;
+    background: var(--principal);
+    color: var(--sobre-principal);
+    box-shadow: 0 2px 12px #0002;
     min-height: 82px;
     gap: 10px;
+  }
+  .identidad {
+    color: inherit;
+  }
+  .identidad img {
+    max-width: 100%;
+    object-fit: contain;
   }
   nav {
     display: none;
@@ -254,7 +282,9 @@ summary {
     left: 0;
     right: 0;
     z-index: 3;
-    background: #14233c;
+    background: var(--principal);
+    max-height: calc(100dvh - 82px);
+    overflow-y: auto;
     padding: 15px;
     gap: 2px;
     border-radius: 8px;

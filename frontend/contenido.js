@@ -35,6 +35,7 @@ export const campos = {
   correo: ["Correo público", ""],
 };
 export const destinos = {
+  asesoria: "Formulario de asesoría",
   catalogo: "Catálogo",
   Venta: "Venta",
   Renta: "Renta",
@@ -129,7 +130,7 @@ Publicaremos las modificaciones en esta misma página. Puedes consultar la versi
       icono: "Llave",
       nombre: "Asesoría",
       texto: "Resuelve tus dudas antes de elegir una propiedad.",
-      destino: "contacto",
+      destino: "asesoria",
     },
   ],
   articulos: [],

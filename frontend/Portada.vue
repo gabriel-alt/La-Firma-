@@ -37,6 +37,7 @@ const seleccion = computed(() =>
 );
 function ir(id) {
   abierto.value = false;
+  if (id === "asesoria") return location.assign("/asesoria");
   if (["Venta", "Renta", "catalogo"].includes(id)) {
     emit("filtrar", id === "catalogo" ? "" : id);
     id = "catalogo";
@@ -54,8 +55,8 @@ function ir(id) {
         fetchpriority="high"
       />
       <div class="centro">
-        <div class="top">
-          <a class="identidad" href="#inicio">
+        <div class="top" @keydown.esc="abierto = false">
+          <a class="identidad" href="#inicio" @click="abierto = false">
             <img v-if="s.archivos.logo" :src="s.archivos.logo" :alt="s.marca" />
             <template v-else
               ><svg

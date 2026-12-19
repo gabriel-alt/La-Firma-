@@ -187,3 +187,54 @@ test("Solo se retira el aviso predeterminado y se conserva el estado interno", a
     }
   }
 });
+test("Asesoría exige cuatro campos, guarda la consulta y prepara el correo", async (t) => {
+  const { notificador } = await import("./correo.js");
+  const db = abrir(":memory:");
+  let carta;
+  const enviar = notificador(
+    {
+      SMTP_HOST: "smtp.example.org",
+      SMTP_USER: "test",
+      SMTP_PASS: "test",
+      SMTP_FROM: "web@example.org",
+      ASESORIA_DESTINO: "equipo@example.org",
+    },
+    () => ({
+      sendMail: async (m) => {
+        carta = m;
+      },
+    }),
+  );
+  const app = servidor(db, undefined, false, enviar).listen(0, "127.0.0.1");
+  await once(app, "listening");
+  t.after(() => {
+    app.close();
+    db.close();
+  });
+  const datos = {
+    nombre: "Ana",
+    telefono: "229 123 4567",
+    correo: "ana@example.org",
+    mensaje: "Busco una casa",
+  };
+  const post = (body) =>
+    fetch(
+      "http://127.0.0.1:" + app.address().port + "/api/consultas/asesoria",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
+  for (const campo of Object.keys(datos))
+    assert.equal((await post({ ...datos, [campo]: " " })).status, 400);
+  assert.equal((await post(datos)).status, 201);
+  assert.equal(carta.to, "equipo@example.org");
+  assert.equal(carta.replyTo, datos.correo);
+  for (const valor of Object.values(datos))
+    assert.ok(carta.text.includes(valor));
+  const filas = db.prepare("SELECT * FROM consultas").all();
+  assert.equal(filas.length, 1);
+  assert.equal(filas[0].propiedad, null);
+  assert.equal(filas[0].notificacion, "Aceptado por SMTP");
+});

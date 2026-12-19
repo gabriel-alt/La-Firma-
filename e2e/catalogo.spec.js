@@ -173,3 +173,26 @@ test("Aviso de privacidad desde el pie y la ficha", async ({ page }) => {
     "Quiero conocer la casa",
   );
 });
+test("Menú fijo móvil y solicitud de asesoría", async ({ page }) => {
+  page.setDefaultTimeout(4500);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await page.locator("footer").scrollIntoViewIfNeeded();
+  await expect(page.locator(".identidad")).toBeInViewport();
+  await page.locator(".menu").click();
+  await page.locator("nav button").first().click();
+  await page
+    .locator(".servicios button")
+    .filter({ hasText: "Asesoría" })
+    .click();
+  await expect(page).toHaveURL(/\/asesoria$/);
+  await page.getByLabel("Nombre").fill("Ana");
+  await page.getByLabel("Teléfono").fill("123");
+  await page.getByLabel("Correo electrónico").fill("ana@example.org");
+  await page.getByLabel("Comentario").fill("Quiero rentar");
+  await page.getByRole("button", { name: "Solicitar asesoría" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByLabel("Teléfono").fill("2291234567");
+  await page.getByRole("button", { name: "Solicitar asesoría" }).click();
+  await expect(page.getByRole("status")).toContainText("Recibimos");
+});

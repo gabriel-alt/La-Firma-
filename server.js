@@ -2,7 +2,8 @@
 import { visitas } from "./actividad.js";
 import { inicioTema } from "./inicio-tema.js";
 import { createHash } from "node:crypto";
-import { publico } from "./sitio.js";
+import { publico, contenido } from "./sitio.js";
+import { notificador } from "./correo.js";
 import { panel, listar, foto, iniciarCodigo } from "./admin.js";
 
 import { rateLimit } from "express-rate-limit";
@@ -25,7 +26,18 @@ const consulta = z.strictObject({
   mensaje: z.string().trim().min(1).max(2000),
 });
 
-export function servidor(db, codigo, demo = false) {
+const asesoria = consulta.omit({ id: true }).extend({
+  telefono: z
+    .string()
+    .trim()
+    .max(30)
+    .regex(/^[+() 0-9.-]+$/)
+    .refine((v) => {
+      const n = v.replace(/\D/g, "").length;
+      return n >= 7 && n <= 15;
+    }),
+});
+export function servidor(db, codigo, demo = false, notificar = notificador()) {
   const app = express();
   if (process.env.TRUST_LOCAL_PROXY === "1") app.set("trust proxy", "loopback");
   app.use(
@@ -49,7 +61,7 @@ export function servidor(db, codigo, demo = false) {
       res.set("X-Robots-Tag", "noindex, nofollow, noarchive");
       if (!["GET", "HEAD"].includes(req.method)) return res.sendStatus(405);
       if (
-        !/^\/(?:privacidad|index\.html|veracruz\.webp|assets\/[\w.-]+|(?:venta|renta)\/[\w-]+|propiedades\/\d+|api\/(?:propiedades|sitio|fotos\/\d+|recursos\/(?:portada|empresa|(?:logo|favicon)(?:\/(?:32|180|192)\.png)?)))?$/.test(
+        !/^\/(?:asesoria|privacidad|index\.html|veracruz\.webp|assets\/[\w.-]+|(?:venta|renta)\/[\w-]+|propiedades\/\d+|api\/(?:propiedades|sitio|fotos\/\d+|recursos\/(?:portada|empresa|(?:logo|favicon)(?:\/(?:32|180|192)\.png)?)))?$/.test(
           req.path,
         )
       )
@@ -67,6 +79,35 @@ export function servidor(db, codigo, demo = false) {
   app.get("/api/propiedades", (req, res) => res.json(listar(db)));
   app.get("/api/fotos/:id", foto(db));
   app.use("/api/consultas", rateLimit({ windowMs: 600000, limit: 30 }));
+  app.post("/api/consultas/asesoria", async (req, res) => {
+    if (!req.is("application/json")) return res.sendStatus(415);
+    const datos = asesoria.safeParse(req.body);
+    if (!datos.success) return res.sendStatus(400);
+    const { nombre, correo, telefono, mensaje } = datos.data;
+    const { lastInsertRowid } = db
+      .prepare(
+        "INSERT INTO consultas(nombre,correo,telefono,mensaje,notificacion) VALUES(?,?,?,?,?)",
+      )
+      .run(
+        nombre,
+        correo,
+        telefono,
+        mensaje,
+        notificar ? "Pendiente" : "SMTP sin configurar",
+      );
+    res.sendStatus(201);
+    if (!notificar) return;
+    let estado;
+    try {
+      estado = await notificar(datos.data, contenido(db));
+    } catch {
+      estado = "Error de envío";
+    }
+    db.prepare("UPDATE consultas SET notificacion=? WHERE id=?").run(
+      estado,
+      lastInsertRowid,
+    );
+  });
   seo(app, db, demo);
   visitas(app, db);
   app.post("/api/consultas", (req, res) => {

@@ -332,7 +332,7 @@ sudo systemctl status lafirma --no-pager
 | 429 | Espera a que termine la ventana. Se limitan los intentos fallidos de acceso a 12 por 15 minutos y las peticiones a consultas públicas a 30 por 10 minutos por IP. |
 | 502 o página vacía | Usa `sudo journalctl -u lafirma -n 80 --no-pager`, revisa Node, puerto, permisos y `dist/index.html`. Reconstruye con `npm run build`. |
 | EADDRINUSE | Identifica el proceso que ocupa el puerto. Mantén una sola instancia por base. |
-| No llegan correos | Los mensajes se consultan en el panel. No hay integración SMTP. |
+| No llegan correos | Solo Asesoría envía notificaciones. Revisa el estado en Consultas, el destinatario y las variables SMTP. |
 | Aviso experimental de SQLite | Node 24.13 puede emitirlo. Verifica si el proceso sigue activo y responde la API. |
 
 ## Referencia técnica
@@ -364,5 +364,25 @@ Las variables las proporciona el proceso que inicia Node. No se carga automátic
 - [db.js](db.js) gestiona el esquema mediante `PRAGMA user_version`. [catalogo.json](catalogo.json) se usa solo al crear una base. Conserva los archivos históricos como referencia.
 - [admin.js](admin.js) gestiona sesiones, permisos, fotos y operaciones privadas. Las sesiones y los límites están en memoria. No se comparte estado entre réplicas.
 - Rutas públicas: `GET /api/propiedades`, `GET /api/fotos/:id` y `POST /api/consultas`. El formulario envía JSON con id numérico, nombre, correo, mensaje y teléfono opcional en el campo `telefono`.
+- `POST /api/consultas/asesoria` recibe nombre, telefono, correo y mensaje obligatorios, sin inmueble asociado.
 - Bajo `/api/admin` están sesión, activación, login, salida, consultas, asesores, propiedades, fotos y WhatsApp. Las escrituras del panel usan `X-Panel: 1` y las operaciones protegidas requieren la cookie de sesión. No incluyas claves o cookies en URLs.
 - El repositorio excluye la base predeterminada, respaldos con sufijo .sqlite, activar.txt, dependencias y compilados. Si personalizas las rutas, mantén los datos privados fuera de Git.
+
+## Asesoría y correo
+
+Elige **Formulario de asesoría** como destino de una tarjeta de servicios o un botón de portada. La página `/asesoria` solicita nombre, teléfono, correo y comentario. El túnel de demostración solo permite ver el formulario. En móviles la barra del catálogo permanece fija hasta 1080 px de ancho.
+
+Cada solicitud queda en **Consultas** antes de intentar el envío. La plantilla llega a la inmobiliaria y al responder se usa el correo del interesado. Configura las variables en el entorno del servicio Node y reinícialo. En local puedes usar un archivo privado `.env` y ejecutar `node --env-file=.env server.js`. Nunca publiques las credenciales.
+
+```dotenv
+SMTP_HOST=smtp.example.org
+SMTP_PORT=587
+SMTP_USER=usuario
+SMTP_PASS=reemplazar
+SMTP_FROM=web@example.org
+ASESORIA_DESTINO=asesores@example.org
+```
+
+Usa el remitente autorizado por el proveedor. El puerto 587 requiere STARTTLS y 465 usa TLS directo. Si omites ASESORIA_DESTINO, se usa el correo público de **Sitio → Contacto**. Revisa que el destinatario esté autorizado para recibir datos personales.
+
+Prueba con datos ficticios y actualiza **Consultas** para ver el resultado. «Aceptado por SMTP» indica aceptación por el servidor de correo. Confirma la recepción en el buzón. Si falta configuración o falla el envío, atiende la solicitud desde el panel. No hay reintentos automáticos.

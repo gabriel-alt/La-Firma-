@@ -7,6 +7,11 @@ export default defineConfig({
   webServer: {
     command: "node server.js",
     url: baseURL,
-    env: { PORT: "3179", DB_PATH: ":memory:", TEST_CODE: "test-local" },
+    env: {
+      PORT: "3179",
+      DB_PATH: ":memory:",
+      TEST_CODE: "test-local",
+      SMTP_HOST: "",
+    },
   },
 });

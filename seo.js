@@ -34,7 +34,7 @@ export function seo(app, db, demo = false) {
       ),
   );
   app.get("/sitemap.xml", (req, res) => {
-    const paths = ["/", ...listar(db).map(ruta)];
+    const paths = ["/", "/asesoria", ...listar(db).map(ruta)];
     res
       .type("application/xml")
       .send(
@@ -51,6 +51,7 @@ export function seo(app, db, demo = false) {
       "/index.html",
       "/admin",
       "/privacidad",
+      "/asesoria",
       "/propiedades/:id",
       "/venta/:slug",
       "/renta/:slug",
@@ -83,16 +84,26 @@ export function seo(app, db, demo = false) {
       );
       if (req.path.startsWith("/admin"))
         return res.set("X-Robots-Tag", "noindex").send(html);
-      if (req.path === "/privacidad") {
+      if (req.path === "/privacidad" || req.path === "/asesoria") {
         const { render } = await import("./dist-ssr/entrada-servidor.js");
-        const inicio = { privacidad: true, sitio: s };
+        const asesoria = req.path === "/asesoria";
+        const inicio = {
+          privacidad: !asesoria,
+          asesoria,
+          sitio: { ...s, demo },
+        };
         const aviso = await render(inicio);
         const estado = JSON.stringify(inicio).replaceAll("<", "\\u003c");
         return res.send(
           html
             .replace(
               /<title>.*?<\/title>/,
-              () => "<title>Aviso de privacidad · " + esc(s.marca) + "</title>",
+              () =>
+                "<title>" +
+                (asesoria ? "Asesoría" : "Aviso de privacidad") +
+                " · " +
+                esc(s.marca) +
+                "</title>",
             )
             .replace(
               '<div id="app"></div>',

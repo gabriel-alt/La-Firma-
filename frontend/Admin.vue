@@ -542,6 +542,9 @@ function revocar(nombre) {
               ><b>{{ c.nombre }} · {{ c.titulo }}</b>
               <div>{{ c.correo }} · {{ c.telefono }}</div>
               <p>{{ c.mensaje }}</p>
+              <p v-if="c.notificacion">
+                Correo de asesoría · {{ c.notificacion }}
+              </p>
               <label
                 >Estado<select v-model="c.estado">
                   <option>Nueva</option>
