@@ -1,9 +1,20 @@
-import { defineConfig } from "vite";
+﻿import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
+import { inicioTema } from "./inicio-tema.js";
 export default defineConfig({
   root: "frontend",
-  plugins: [vue()],
-  build: { outDir: "../dist", emptyOutDir: true },
+  plugins: [
+    vue(),
+    {
+      name: "preferencia-tema",
+      transformIndexHtml() {
+        return [
+          { tag: "script", children: inicioTema, injectTo: "head-prepend" },
+        ];
+      },
+    },
+  ],
+  build: { outDir: "../dist", emptyOutDir: true, cssCodeSplit: false },
   server: {
     fs: {
       deny: [

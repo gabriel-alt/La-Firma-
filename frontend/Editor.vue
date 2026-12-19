@@ -1,0 +1,292 @@
+﻿<script setup>
+import Apariencia from "./Apariencia.vue";
+import { aplicar, luminancia } from "./tema.js";
+import { ref, onMounted } from "vue";
+import {
+  campos,
+  destinos,
+  imagenes,
+  redes,
+  perfilValido,
+} from "./contenido.js";
+const props = defineProps({ lista: Array, api: Function, ejecutar: Function });
+const s = ref(null);
+const grupos = {
+  "Identidad y navegación": [
+    "marca",
+    "lema",
+    "inicio",
+    "enlaceCatalogo",
+    "enlaceNosotros",
+    "enlaceBlog",
+    "enlaceContacto",
+  ],
+  Portada: ["titulo", "resumen", "primario", "secundario"],
+  "Propiedades destacadas": ["especiales", "verTodas"],
+  Nosotros: ["nosotros", "historia"],
+  Blog: ["blog"],
+  Catálogo: ["zona", "catalogo", "aviso"],
+  Contacto: ["contacto", "pie", "direccion", "telefono", "correo"],
+};
+async function leer() {
+  const r = await fetch("/api/sitio");
+  if (!r.ok) throw Error("No se pudo leer el sitio.");
+  return r.json();
+}
+onMounted(() =>
+  props.ejecutar(async () => {
+    s.value = await leer();
+  }),
+);
+function guardar() {
+  for (const [nombre, host] of Object.entries(redes)) {
+    if (!perfilValido(s.value.redes[nombre], host)) {
+      document.getElementById("canales").open = true;
+      document.getElementById("perfil-" + nombre).focus();
+      return;
+    }
+  }
+  props.ejecutar(async () => {
+    await props.api("sitio", "PUT", s.value);
+    aplicar(s.value);
+  }, "Sitio publicado.");
+}
+function recurso(k, e) {
+  const file = e?.target.files[0];
+  if (e && !file) return;
+  if (!e && !confirm("¿Restaurar la imagen predeterminada?")) return;
+  props.ejecutar(async () => {
+    await props.api("recursos/" + k, file ? "PUT" : "DELETE", file);
+    s.value.archivos = (await leer()).archivos;
+    if (e) e.target.value = "";
+  }, "Imagen actualizada.");
+}
+</script>
+<template>
+  <div v-if="s">
+    <h2>Contenido del sitio</h2>
+    <p>
+      Los textos se publican al guardar. Las imágenes cambian inmediatamente.
+    </p>
+    <details>
+      <summary>Imágenes y logotipo</summary>
+      <div v-for="(nombre, k) in imagenes" :key="k">
+        <img v-if="s.archivos[k]" :src="s.archivos[k]" :alt="nombre" />
+        <label
+          >{{ nombre
+          }}<input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            @change="recurso(k, $event)"
+        /></label>
+        <button v-if="s.archivos[k]" @click="recurso(k)">
+          Restaurar imagen
+        </button>
+      </div>
+      <p>
+        Máximo 8 MB. Para portada usa una foto horizontal y para el logo un PNG
+        transparente.
+      </p>
+    </details>
+    <form @submit.prevent="guardar">
+      <Apariencia v-model="s" />
+      <details id="canales">
+        <summary>Redes sociales</summary>
+        <p>
+          Pega el enlace completo de cada perfil. Deja el campo vacío para
+          ocultar el ícono. El número de WhatsApp se administra en Ajustes.
+        </p>
+        <label v-for="(host, nombre) in redes" :key="nombre"
+          >{{ nombre }}
+          <input
+            :id="'perfil-' + nombre"
+            v-model.trim="s.redes[nombre]"
+            type="url"
+            maxlength="500"
+            :placeholder="'https://' + host + '/perfil'"
+            :aria-invalid="!perfilValido(s.redes[nombre], host)"
+          />
+          <span v-if="!perfilValido(s.redes[nombre], host)" role="alert"
+            >Usa un enlace HTTPS a un perfil de {{ host }}.</span
+          >
+        </label>
+      </details>
+      <details v-for="(keys, g) in grupos" :key="g" :open="g === 'Portada'">
+        <summary>{{ g }}</summary>
+        <label v-for="k in keys" :key="k"
+          >{{ campos[k][0] }}
+          <textarea
+            v-if="['historia', 'aviso', 'resumen', 'pie'].includes(k)"
+            v-model="s[k]"
+            :maxlength="k === 'historia' ? 1800 : k === 'aviso' ? 500 : 220"
+            :required="k !== 'aviso'"
+          ></textarea>
+          <input
+            v-else
+            v-model="s[k]"
+            :type="k === 'correo' ? 'email' : 'text'"
+            :maxlength="k === 'telefono' ? 30 : 220"
+            :required="!['telefono', 'correo', 'direccion'].includes(k)"
+          />
+        </label>
+
+        <template v-if="g === 'Portada'">
+          <label v-for="n in [1, 2]" :key="n"
+            >Destino del botón {{ n
+            }}<select v-model="s['destino' + n]">
+              <option v-for="(nombre, k) in destinos" :key="k" :value="k">
+                {{ nombre }}
+              </option>
+            </select></label
+          >
+          <h3>Tarjetas de servicios</h3>
+          <div v-for="(b, i) in s.servicios" :key="i">
+            <label
+              >Nombre<input required maxlength="60" v-model="b.nombre"
+            /></label>
+            <label
+              >Descripción<textarea
+                required
+                maxlength="160"
+                v-model="b.texto"
+              ></textarea>
+            </label>
+            <label
+              >Icono<select v-model="b.icono">
+                <option
+                  v-for="v in [
+                    'Casa',
+                    'Edificio',
+                    'Llave',
+                    'Mapa',
+                    'Estrella',
+                    'Olas',
+                  ]"
+                  :key="v"
+                >
+                  {{ v }}
+                </option>
+              </select></label
+            >
+            <label
+              >Destino<select v-model="b.destino">
+                <option v-for="(nombre, k) in destinos" :key="k" :value="k">
+                  {{ nombre }}
+                </option>
+              </select></label
+            >
+            <button type="button" @click="s.servicios.splice(i, 1)">
+              Quitar tarjeta
+            </button>
+          </div>
+          <button
+            type="button"
+            v-if="s.servicios.length < 6"
+            @click="
+              s.servicios.push({
+                nombre: '',
+                texto: '',
+                icono: 'Casa',
+                destino: 'catalogo',
+              })
+            "
+          >
+            Añadir tarjeta
+          </button>
+        </template>
+        <template v-if="g === 'Propiedades destacadas'">
+          <p>
+            Hasta seis fichas en orden de selección. Las archivadas no se
+            muestran.
+          </p>
+          <label class="check" v-for="p in lista" :key="p.id"
+            ><input
+              type="checkbox"
+              :value="p.id"
+              v-model="s.destacados"
+              :disabled="
+                s.destacados.length >= 6 && !s.destacados.includes(p.id)
+              "
+            />{{ p.titulo }} {{ p.activa ? "" : "(oculta)" }}</label
+          >
+        </template>
+        <template v-if="g === 'Blog'">
+          <div v-for="(a, i) in s.articulos" :key="i">
+            <label
+              >Título de publicación<input
+                required
+                maxlength="100"
+                v-model="a.titulo"
+            /></label>
+            <label
+              >Contenido<textarea
+                required
+                maxlength="3000"
+                rows="6"
+                v-model="a.texto"
+              ></textarea>
+            </label>
+            <button type="button" @click="s.articulos.splice(i, 1)">
+              Quitar publicación
+            </button>
+          </div>
+          <button
+            type="button"
+            v-if="s.articulos.length < 10"
+            @click="s.articulos.push({ titulo: '', texto: '' })"
+          >
+            Añadir publicación
+          </button>
+        </template>
+      </details>
+      <button
+        class="publicar"
+        :disabled="luminancia(s.claro) < 0.65 || luminancia(s.oscuro) > 0.09"
+      >
+        Publicar cambios
+      </button>
+    </form>
+  </div>
+</template>
+<style scoped>
+details {
+  background: var(--tarjeta);
+  padding: 18px;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  min-width: 0;
+}
+summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+label,
+button {
+  margin-top: 14px;
+}
+details div {
+  padding: 12px 0;
+  border-top: 1px solid var(--linea);
+  margin: 14px 0;
+}
+img {
+  background: #23324a;
+  width: 180px;
+}
+.check {
+  display: flex;
+  align-items: center;
+}
+.check input {
+  width: 20px;
+  min-height: 20px;
+  flex: none;
+}
+.publicar {
+  position: sticky;
+  bottom: 14px;
+}
+form {
+  grid-template-columns: minmax(0, 1fr);
+}
+</style>

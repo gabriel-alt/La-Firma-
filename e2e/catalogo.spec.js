@@ -1,13 +1,28 @@
-import { test, expect } from "@playwright/test";
+﻿import { test, expect } from "@playwright/test";
 for (const width of [360, 768, 1440]) {
   test("Catálogo a " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
+    page.setDefaultTimeout(4500);
     await page.goto("/");
     const cards = page.locator("article");
     await expect(cards).toHaveCount(13);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
+    await page.locator(".avanzados summary").click();
+    await page.getByLabel("Recámaras").selectOption("3");
+    await page.getByLabel("Baños").selectOption("2");
+    await expect(cards).toHaveCount(2);
+    await page.getByRole("combobox", { name: "Zona" }).selectOption("EL JOBO");
+    await expect(cards).toHaveCount(1);
+    await page.getByLabel("Superficie mínima").fill("80");
+    await expect(cards).toHaveCount(0);
+    await page.getByLabel("Superficie máxima").fill("40");
+    await expect(page.getByRole("alert")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.getByRole("button", { name: "Limpiar" }).click();
     await page.getByLabel("Operación").selectOption("Renta");
     await expect(cards).toHaveCount(3);
     await page.getByRole("button", { name: "Limpiar" }).click();
@@ -20,7 +35,13 @@ for (const width of [360, 768, 1440]) {
     await page.reload();
     await page.getByRole("button", { name: "Favoritos (1)" }).click();
     await expect(cards).toHaveCount(1);
-    await page.locator("h3 button").click();
+    await page.locator("h3 a").click();
+    for (const red of ["Facebook", "X", "LinkedIn"]) {
+      const href = await page
+        .getByRole("link", { name: "Compartir en " + red, exact: true })
+        .getAttribute("href");
+      expect(decodeURIComponent(href)).toContain(page.url());
+    }
     await page.getByLabel("Nombre completo").fill("Prueba");
     await page.getByLabel("Correo").fill("test@example.org");
     await page.getByLabel("Mensaje").fill("Detalles");
@@ -30,3 +51,82 @@ for (const width of [360, 768, 1440]) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+test("La portada y la ficha mantienen el diseño mientras carga Vue", async ({
+  page,
+}) => {
+  const errores = [];
+  page.on("pageerror", (e) => errores.push(e.message));
+  page.on("console", (m) => {
+    if (/hydration/i.test(m.text())) errores.push(m.text());
+  });
+  await page.setViewportSize({ width: 390, height: 790 });
+  for (const path of ["/", "/propiedades/1"]) {
+    let liberar;
+    const espera = new Promise((resolve) => {
+      liberar = resolve;
+    });
+    await page.route("**/*.js", async (r) => {
+      await espera;
+      await r.continue();
+    });
+    await page.goto(path, { waitUntil: "commit" });
+    const portada = page.locator(".hero");
+    const ficha = page.locator("dialog.ficha");
+    try {
+      await expect(portada).toHaveCSS("position", "relative");
+      await expect(page.locator("#app > p")).toHaveCount(0);
+      if (path !== "/") await expect(ficha).toBeVisible();
+      await portada.evaluate((el) => {
+        window.primeraPortada = el;
+      });
+      const alto = (await portada.boundingBox()).height;
+      liberar();
+      await page.waitForLoadState("load");
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.dataset.vue))
+        .toBe("listo");
+      expect(await portada.evaluate((el) => el === window.primeraPortada)).toBe(
+        true,
+      );
+      expect((await portada.boundingBox()).height).toBeCloseTo(alto, 0);
+      if (path !== "/")
+        await expect(page.locator("dialog:modal")).toHaveCount(1);
+    } finally {
+      liberar();
+      await page.unroute("**/*.js");
+    }
+  }
+  expect(errores).toEqual([]);
+});
+
+test("Tema del visitante, sistema y persistencia antes de Vue", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 810 });
+  await page.goto("/");
+  const tema = page.getByLabel("Tema de visualización");
+  await tema.selectOption("oscuro");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await page.route("**/*.js", (r) => r.abort());
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-preferencia",
+    "oscuro",
+  );
+  await page.unroute("**/*.js");
+  await page.reload();
+  await expect(tema).toHaveValue("oscuro");
+  await tema.selectOption("claro");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  const fondo = () =>
+    page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
+  const claro = await fondo();
+  await tema.selectOption("sistema");
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await fondo()).not.toBe(claro);
+  await page.emulateMedia({ colorScheme: "light" });
+  expect(await fondo()).toBe(claro);
+  await tema.selectOption("");
+  await expect(page.locator("html")).not.toHaveAttribute("data-preferencia");
+});

@@ -1,4 +1,4 @@
-# La Firma | Manual de operación
+﻿# La Firma | Manual de operación
 
 Guía para quien publica propiedades, atiende interesados o mantiene el servidor.
 
@@ -19,6 +19,18 @@ npm.cmd start
 Visita [el catálogo](http://127.0.0.1:3000) o [el panel](http://127.0.0.1:3000/admin). Detén el proceso con Ctrl+C desde su terminal. Al reiniciar tendrás que iniciar sesión de nuevo. Si ya hay un servidor en el puerto 3000, evita levantar otro sobre la misma base.
 
 Para probar sin tocar los datos reales, usa una copia independiente del proyecto en otra carpeta, con su propio archivo de activación. Las pruebas automatizadas usan bases en memoria.
+
+## Compartir una demostración temporal
+
+En Windows, inicia primero la aplicación con `npm.cmd start` para crear o actualizar la base. En otra terminal de la misma carpeta usa `npm.cmd run demo`. Revisa http://127.0.0.1:3100. La demostración lee en vivo la misma base en modo de solo lectura. Muestra el catálogo publicado, las fotos y los datos de contacto públicos. El panel está bloqueado, el formulario se oculta y la demostración no registra visitas. Los botones externos de WhatsApp y redes siguen siendo reales.
+
+Para mostrar la demo en internet, instala [cloudflared](https://developers.cloudflare.com/tunnel/downloads/) una sola vez con `winget install --id Cloudflare.cloudflared --exact --source winget`. Abre una nueva terminal y ejecuta lo siguiente cuando quieras compartir.
+
+```powershell
+cloudflared tunnel --url http://127.0.0.1:3100
+```
+
+Copia el enlace HTTPS temporal de trycloudflare.com. Comprueba el catálogo desde ese enlace antes de enviarlo. Abre las fichas desde el dominio temporal para que los enlaces que copies funcionen en otros dispositivos. Cualquier persona con la URL puede acceder mientras esté activo el túnel. Usa solamente el puerto 3100. Para dejar de compartir, presiona Ctrl+C en la terminal del túnel. El equipo debe seguir encendido y conectado durante la demostración. Consulta [Quick Tunnels de Cloudflare](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) para restringir acceso por correo con versiones compatibles.
 
 ## Producción
 
@@ -66,6 +78,7 @@ WorkingDirectory=/var/lib/lafirma
 Environment=NODE_ENV=production
 Environment=DB_PATH=/var/lib/lafirma/firma.sqlite
 Environment=PORT=3000
+Environment=PUBLIC_URL=https://inmobiliaria.example.com
 Environment=TRUST_LOCAL_PROXY=1
 ExecStart=/usr/bin/node /opt/lafirma/server.js
 Restart=on-failure
@@ -140,14 +153,57 @@ El código se genera únicamente cuando la tabla de usuarios está vacía. No ti
 | Editar anuncios, publicar y administrar fotos | — | — | Sí |
 | Configurar WhatsApp y gestionar asesores | — | — | Sí |
 
+### Editar la página principal
+
+Entra como administrador y abre **Sitio**. Los asesores no pueden editar esta sección.
+
+- En **Imágenes y logotipo** reemplaza la portada, la foto de empresa o la marca. Usa JPG, PNG o WebP de hasta 8 MB. Para el fondo conviene una imagen horizontal con el sujeto a la derecha. El cambio se aplica inmediatamente. **Restaurar imagen** retira el archivo personalizado.
+- **Apariencia y colores** ofrece las paletas Veracruz, Manglar, Terracota y Lavanda. Puedes personalizar el color principal, el acento y los dos fondos. Si no hay suficiente contraste para el fondo, ajusta su luminosidad antes de publicar. La vista previa muestra ambos modos. Selecciona también la fuente de títulos y el estilo de las esquinas.
+- **Tema predeterminado** se aplica a quienes eligen Tema del sitio. Automático sigue la preferencia del dispositivo. Para cambiar solo tu vista, pulsa el icono de sol, luna o monitor del encabezado. El navegador guarda tu selección para el sitio y el panel en ese dominio. Vuelve a Tema del sitio para seguir lo que el administrador publique.
+- **Identidad y navegación** controla el nombre, el subtítulo y los textos del menú. Un logo cargado sustituye el nombre y subtítulo visuales.
+- **Portada** permite cambiar el encabezado, los dos botones y sus destinos. Añade hasta seis tarjetas con icono, descripción y enlace. Venta y Renta aplican filtros.
+- Elige hasta seis **Propiedades destacadas** en el orden deseado. Al quitar todas se oculta la sección. Los precios y fotos se toman del inventario. Las fichas archivadas vuelven a mostrarse si las republicas y siguen seleccionadas.
+- **Nosotros**, **Catálogo** y **Contacto** contienen los textos públicos, aviso, ubicación y canales de contacto. El WhatsApp se configura en Ajustes.
+- En **Sitio → Redes sociales** pega las URL HTTPS de Facebook, Instagram, TikTok, YouTube, LinkedIn o X. Pulsa **Publicar cambios**. Vacía un campo para ocultar su ícono. WhatsApp toma el número de **Ajustes**. El panel se abre directamente en `/admin` y no aparece en el pie de página.
+- **Blog** admite hasta diez publicaciones de texto. Sin publicaciones se ocultan la sección y su enlace.
+- Pulsa **Publicar cambios** antes de cambiar de pestaña. Abre la portada en otra ventana y recarga. El guardado reemplaza la configuración anterior. Evita editar desde dos ventanas a la vez. No hay historial de versiones.
+- SQLite conserva los recursos personalizados y los textos. El diseño y los controles funcionales se mantienen en Vue. La portada inicial es ilustrativa, no corresponde a una propiedad del inventario.
+
+### Resumen administrativo
+
+Al iniciar sesión como administrador verás las publicaciones actuales, las vistas de portada y fichas, las consultas y el número de correos distintos. Elige 7 o 30 días incluyendo hoy en UTC. El gráfico cuenta aperturas, incluidas recargas y visitas repetidas. El contador comienza al instalar esta versión. Solo se almacena un total por día y propiedad. Puede omitir visitas sin JavaScript o con bloqueos de red.
+
+**Por atender** refleja el estado actual, independientemente del periodo. Abre una de las cinco fichas con mayor actividad para editarla. El administrador puede regresar a Resumen para actualizar las cifras.
+
 ### Inventario y fotos
 
 1. En **Propiedades → Nueva propiedad**, captura título, tipo, venta o renta, precio en pesos enteros, unidad, recámaras, baños y descripción. Mantén el mismo nombre de tipo para evitar filtros duplicados.
 2. Elige total o m². El filtro de precio total excluye precios por m². Indica en la descripción la periodicidad de las rentas. Para activar Google Maps escribe una ubicación pública, por ejemplo colonia, municipio y estado. Evita domicilios que deban mantenerse privados.
 3. Pulsa **Guardar borrador**. En la misma ficha carga hasta 12 fotos JPEG, PNG o WebP, máximo 8 MB y 40 megapíxeles por imagen. Se orientan y convierten a WebP dentro de 1600 × 1200 sin ampliación. Conserva los originales aparte.
-4. La primera foto es portada. Para reemplazarla revisa el orden antes de eliminar fotos. La eliminación es definitiva y los cambios en fotos son inmediatos. Si falla un lote, verifica cuáles ya se guardaron. Sin fotos se muestra una ilustración.
+4. La primera foto es portada. Usa **Hacer portada**, arrastra las miniaturas o utiliza las flechas para cambiar su orden. La eliminación es definitiva y los cambios en fotos son inmediatos. Si falla un lote, verifica cuáles ya se guardaron. Sin fotos se muestra una ilustración.
 5. Vuelve al inventario y pulsa **Publicar**. Revisa la ficha pública en `/propiedades/ID`. Para modificarla usa **Editar → Guardar cambios**. Los cambios a fichas publicadas se ven de inmediato.
 6. **Archivar** oculta la ficha y las fotos públicas, conserva las consultas y permite volver a publicar. No hay borrado permanente de inmuebles en el panel.
+
+#### Gestión avanzada
+
+- El campo **Disponibilidad** distingue Sin verificar, Disponible, Apartada, Vendida y Rentada. Cambiar el estado no retira el anuncio. Usa **Archivar** para ocultarlo. Las fichas existentes empiezan sin verificar.
+- Registra la superficie en m² cuando la conozcas. Asigna un asesor para identificar al responsable dentro del inventario. Esta asignación no restringe el acceso a consultas. Al eliminar un asesor sus propiedades quedan sin asignar.
+- **Duplicar** abre una copia editable sin fotos y con disponibilidad pendiente de verificación. Guarda el borrador para crear un registro independiente. **Vista previa** muestra la ficha sin publicarla.
+- **Historial de cambios** conserva autor, fecha y acción desde la actualización. La vista muestra los últimos 50 movimientos. No permite deshacerlos.
+- **Importar y exportar Excel** genera un XLSX del inventario. Usa la primera fila como plantilla, conserva el orden de las columnas y deja solo las filas nuevas. Operación acepta Venta o Renta y unidad acepta total o m². Usa valores numéricos para precio entero positivo, recámaras y baños. La superficie es opcional. Elige un archivo de hasta 2 MB y 100 filas de datos, revisa el recuento y pulsa **Crear borradores**. Las filas inválidas impiden importar el lote. Un registro existente se duplica si lo vuelves a incluir. Las fotos, el historial, los asesores y las consultas no se transfieren por Excel.
+
+#### Búsqueda y galería
+
+- En **Más filtros** selecciona zona, mínimo de recámaras y baños, y un intervalo de superficie en m². Se aplican junto con ubicación, operación, tipo, favoritos y precio. Limpiar restablece todos los filtros.
+- La zona se toma de la ubicación pública. Cuando falta, se intenta extraer del título histórico. Al indicar un límite de superficie, los registros sin ese dato quedan excluidos. Usa la superficie verificada del editor de propiedades.
+- Para recorrer las fotos usa las flechas del teclado, desliza sobre la imagen o selecciona una miniatura. Pulsa la foto para ampliarla. Escape vuelve a la ficha.
+
+#### Fichas y posicionamiento
+
+- En una ficha pública puedes ampliar fotos, recorrer miniaturas, abrir propiedades similares y usar **Copiar enlace**, **Compartir** o WhatsApp. El botón de compartir usa el menú del dispositivo si está disponible. **Imprimir / PDF** abre el cuadro de impresión. Selecciona Guardar como PDF para conservar la ficha con la imagen seleccionada.
+- Sustituye el dominio de ejemplo en **PUBLIC_URL** y en Caddy. Usa el origen HTTPS de producción sin rutas. Reinicia el servicio y verifica que el mapa del sitio liste tu dominio real. Los enlaces copiados desde localhost solo sirven en la máquina local.
+- Las páginas públicas usan /venta/titulo-ID o /renta/titulo-ID. Las URLs antiguas redirigen a la ficha por su ID. El servidor entrega título, descripción, dirección canónica, Open Graph, tarjeta de X y datos estructurados JSON-LD. Las propiedades sin fotos usan la portada general como imagen social.
+- Comprueba /robots.txt y /sitemap.xml tras publicar. El sitemap incluye inicio y fichas públicas. Archivar retira la dirección y devuelve 404. Para solicitar rastreo, registra el dominio y envía el sitemap en Google Search Console. La aplicación no controla los plazos de indexación ni la caché de redes sociales.
 
 ### Contacto y equipo
 
@@ -279,6 +335,7 @@ sudo systemctl status lafirma --no-pager
 |---|---|---|
 | PORT | 3000 | Puerto HTTP sobre 127.0.0.1 |
 | DB_PATH | firma.sqlite | Ruta relativa al directorio de trabajo o absoluta. Usa disco persistente. |
+| PUBLIC_URL | http://127.0.0.1 más el puerto configurado | Origen público para enlaces canónicos, sitemap y vistas previas. |
 | TRUST_LOCAL_PROXY | Desactivado | Con 1 confía en el proxy de loopback. |
 | NODE_ENV | Sin definir | Usa production en el servicio. |
 | BROWSER_CHANNEL | msedge | Canal instalado de Playwright. Admite chrome. |
@@ -290,14 +347,14 @@ Las variables las proporciona el proceso que inicia Node. No se carga automátic
 | `npm ci` | Instala las versiones del archivo de bloqueo. |
 | `npm start` | Compila con Vite y después ejecuta Node. Requiere dependencias de desarrollo. |
 | `npm run api` y `npm run dev` | En terminales separadas, API con recarga y frontend Vite con proxy a 3000. |
-| `npm run build` | Crea dist/ para que Node lo sirva. |
+| `npm run build` | Genera dist/ para el navegador y dist-ssr/ para renderizar Vue en Node. Despliega ambos directorios de la misma compilación y reinicia Node. Solo dist/ debe servirse como archivos públicos. |
 | `npm test` | Prueba API, activación, cookie HTTPS y recuperación en bases aisladas. |
 | `npm run e2e` | Compila y prueba catálogo y panel en Edge en el puerto 3179. |
 | `npm audit` | Consulta vulnerabilidades conocidas de dependencias. |
 
 ### Código y rutas
 
-- [server.js](server.js) sirve el catálogo y genera HTML inicial y metadatos para `/propiedades/:id`. [frontend](frontend) contiene las vistas Vue.
+- [server.js](server.js) sirve el catálogo y usa [seo.js](seo.js) para servir HTML y metadatos públicos. [frontend](frontend) contiene las vistas Vue.
 - [db.js](db.js) gestiona el esquema mediante `PRAGMA user_version`. [catalogo.json](catalogo.json) se usa solo al crear una base. Conserva los archivos históricos como referencia.
 - [admin.js](admin.js) gestiona sesiones, permisos, fotos y operaciones privadas. Las sesiones y los límites están en memoria. No se comparte estado entre réplicas.
 - Rutas públicas: `GET /api/propiedades`, `GET /api/fotos/:id` y `POST /api/consultas`. El formulario envía JSON con id numérico, nombre, correo, mensaje y teléfono opcional en el campo `telefono`.

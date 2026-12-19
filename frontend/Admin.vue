@@ -1,4 +1,49 @@
 ﻿<script setup>
+import SelectorTema from "./SelectorTema.vue";
+import Excel from "./Excel.vue";
+import Resumen from "./Resumen.vue";
+import Ficha from "./Ficha.vue";
+import { estados, precio } from "./inmuebles.js";
+const filtro = ref(""),
+  vista = ref(false),
+  arrastre = ref(null),
+  historial = ref([]);
+function mover(inicio, fin) {
+  if (
+    inicio === null ||
+    inicio === fin ||
+    fin < 0 ||
+    fin >= edit.value.fotos.length
+  )
+    return;
+  const orden = [...edit.value.fotos];
+  orden.splice(fin, 0, ...orden.splice(inicio, 1));
+  ejecutar(async () => {
+    await api("propiedades/" + edit.value.id + "/orden", "PUT", {
+      fotos: orden,
+    });
+    await refrescarFotos();
+  }, "Orden actualizado.");
+}
+async function historia() {
+  const id = edit.value?.id;
+  historial.value = [];
+  if (id) {
+    const filas = await api("propiedades/" + id + "/historial");
+    if (edit.value?.id === id) historial.value = filas;
+  }
+}
+function duplicar(p) {
+  abrir({
+    ...p,
+    id: undefined,
+    activa: 0,
+    titulo: ("Copia de " + p.titulo).slice(0, 140),
+    fotos: [],
+    disponibilidad: "Sin verificar",
+  });
+}
+import Editor from "./Editor.vue";
 import { ref, onMounted, computed } from "vue";
 const sesion = ref(null),
   tab = ref(""),
@@ -12,6 +57,9 @@ const lista = ref([]),
   edit = ref(null),
   buscar = ref("");
 const vacia = () => ({
+  disponibilidad: "Sin verificar",
+  superficie: null,
+  asesor: null,
   titulo: "",
   tipo: "Casa",
   operacion: "Venta",
@@ -25,8 +73,17 @@ const vacia = () => ({
 });
 const admin = computed(() => sesion.value?.usuario?.rol === "admin");
 const visibles = computed(() =>
-  lista.value.filter((p) =>
-    p.titulo.toLowerCase().includes(buscar.value.toLowerCase()),
+  lista.value.filter(
+    (p) =>
+      (!filtro.value ||
+        (filtro.value === "Sin fotos"
+          ? p.activa && !p.fotos.length
+          : filtro.value === "Ocultas"
+            ? !p.activa
+            : filtro.value === "Publicadas sin verificar"
+              ? p.activa && p.disponibilidad === "Sin verificar"
+              : p.disponibilidad === filtro.value)) &&
+      p.titulo.toLowerCase().includes(buscar.value.toLowerCase()),
   ),
 );
 async function api(path, method = "GET", data) {
@@ -42,6 +99,8 @@ async function api(path, method = "GET", data) {
     body: file ? data : JSON.stringify(data),
   });
   if (!r.ok) {
+    if (path === "importar" && r.status === 400)
+      throw Error((await r.json()).error);
     if (r.status === 401 && sesion.value?.usuario) location.reload();
     throw Error(
       {
@@ -80,7 +139,7 @@ async function cargar() {
     asesores.value = await api("asesores");
     numero.value = lista.value[0]?.whatsapp || "";
   }
-  if (!tab.value) tab.value = admin.value ? "Propiedades" : "Consultas";
+  if (!tab.value) tab.value = admin.value ? "Resumen" : "Consultas";
 }
 onMounted(() => ejecutar(cargar));
 function salir() {
@@ -97,20 +156,27 @@ function entrar(e) {
     await cargar();
   });
 }
-function cambiar(t) {
+function cambiar(t, estado = "") {
+  filtro.value = estado;
+  buscar.value = "";
+  if (t === "Resumen") ejecutar(cargar);
   tab.value = t;
   edit.value = null;
   aviso.value = error.value = "";
   window.scrollTo(0, 0);
 }
 function abrir(p) {
+  if (!p) return;
+  tab.value = "Propiedades";
   edit.value = { ...p };
+  historia().catch((e) => (error.value = e.message));
   aviso.value = error.value = "";
   window.scrollTo(0, 0);
 }
 function guardar() {
   ejecutar(async () => {
     const p = edit.value;
+    if (p.superficie === "") p.superficie = null;
     if (p.id) await api("propiedades/" + p.id, "PUT", p);
     else p.id = (await api("propiedades", "POST", p)).id;
     await cargar();
@@ -139,6 +205,7 @@ function fotos(e) {
 async function refrescarFotos() {
   lista.value = await api("propiedades");
   edit.value.fotos = lista.value.find((i) => i.id === edit.value.id).fotos;
+  await historia();
 }
 function borrar(id) {
   if (confirm("¿Eliminar esta foto definitivamente?"))
@@ -163,8 +230,10 @@ function revocar(nombre) {
 <template>
   <main class="wrap panel">
     <div class="bar">
-      <a href="/" class="marca">La Firma</a
-      ><button v-if="sesion?.usuario" @click="salir">Cerrar sesión</button>
+      <a href="/" class="marca" style="margin-right: auto">La Firma</a
+      ><SelectorTema /><button v-if="sesion?.usuario" @click="salir">
+        Cerrar sesión
+      </button>
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="aviso" role="status">{{ aviso }}</p>
@@ -206,7 +275,7 @@ function revocar(nombre) {
           <button
             :disabled="ocupado"
             v-for="t in admin
-              ? ['Propiedades', 'Consultas', 'Ajustes']
+              ? ['Resumen', 'Propiedades', 'Consultas', 'Sitio', 'Ajustes']
               : ['Consultas']"
             :key="t"
             :aria-pressed="tab === t"
@@ -216,17 +285,52 @@ function revocar(nombre) {
           </button>
         </nav>
         <fieldset :disabled="ocupado">
+          <Resumen
+            v-if="tab === 'Resumen'"
+            :api="api"
+            :lista="lista"
+            :consultas="consultas"
+            @ir="cambiar"
+            @editar="abrir"
+          />
+          <Editor
+            v-if="tab === 'Sitio'"
+            :lista="lista"
+            :api="api"
+            :ejecutar="ejecutar"
+          />
           <template v-if="tab === 'Propiedades'">
             <template v-if="!edit">
               <div class="fila">
                 <h2>Inventario · {{ lista.length }}</h2>
                 <button @click="abrir(vacia())">Nueva propiedad</button>
               </div>
+              <Excel
+                :lista="lista"
+                :api="api"
+                :ejecutar="ejecutar"
+                :cargar="cargar"
+              />
               <input
                 type="search"
                 placeholder="Buscar por título"
                 v-model="buscar"
               />
+              <select aria-label="Filtrar inventario" v-model="filtro">
+                <option value="">Todo el inventario</option>
+                <option
+                  v-for="v in [
+                    ...estados,
+                    'Sin verificar',
+                    'Sin fotos',
+                    'Ocultas',
+                    'Publicadas sin verificar',
+                  ]"
+                  :key="v"
+                >
+                  {{ v }}
+                </option>
+              </select>
               <article v-for="p in visibles" :key="p.id" class="fila">
                 <div>
                   <small>{{
@@ -235,11 +339,13 @@ function revocar(nombre) {
                   <p>
                     {{ p.operacion }} · $
                     {{ p.precio.toLocaleString("es-MX") }} ·
-                    {{ p.fotos.length }} fotos
+                    {{ p.fotos.length }} fotos · {{ p.disponibilidad }}
+                    {{ p.asesor ? "· " + p.asesor : "" }}
                   </p>
                 </div>
                 <nav>
-                  <button @click="abrir(p)">Editar</button
+                  <button @click="duplicar(p)">Duplicar</button
+                  ><button @click="abrir(p)">Editar</button
                   ><button
                     @click="
                       modificar('propiedades/' + p.id + '/estado', 'PUT', {
@@ -265,6 +371,27 @@ function revocar(nombre) {
                     maxlength="140"
                 /></label>
                 <div class="par">
+                  <label
+                    >Disponibilidad<select v-model="edit.disponibilidad">
+                      <option>Sin verificar</option>
+                      <option v-for="v in estados" :key="v">{{ v }}</option>
+                    </select></label
+                  >
+                  <label
+                    >Superficie (m²)<input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      v-model="edit.superficie"
+                  /></label>
+                  <label
+                    >Asesor responsable<select v-model="edit.asesor">
+                      <option :value="null">Sin asignar</option>
+                      <option v-for="a in asesores" :key="a.nombre">
+                        {{ a.nombre }}
+                      </option>
+                    </select></label
+                  >
                   <label
                     >Tipo<input
                       required
@@ -328,6 +455,14 @@ function revocar(nombre) {
                   Publica desde el inventario cuando la ficha esté lista.
                 </p>
               </form>
+              <button @click="vista = true">Vista previa</button>
+              <Ficha
+                v-if="vista"
+                :item="edit"
+                :precio="precio(edit)"
+                previa
+                @cerrar="vista = false"
+              />
               <article v-if="edit.id">
                 <label
                   >Fotos · {{ edit.fotos.length }} de 12<input
@@ -341,15 +476,50 @@ function revocar(nombre) {
                   portada. Los cambios son inmediatos.
                 </p>
                 <nav>
-                  <div v-for="id in edit.fotos" :key="id">
+                  <div
+                    class="mini"
+                    v-for="(id, i) in edit.fotos"
+                    :key="id"
+                    draggable="true"
+                    @dragstart="arrastre = i"
+                    @dragend="arrastre = null"
+                    @dragover.prevent
+                    @drop.prevent="mover(arrastre, i)"
+                  >
+                    <small>{{ i === 0 ? "Portada" : "Foto " + (i + 1) }}</small>
                     <img
                       width="140"
                       :src="'/api/admin/fotos/' + id"
                       alt="Foto del inmueble"
-                    /><button @click="borrar(id)">Eliminar foto</button>
+                      draggable="false"
+                    />
+                    <div class="orden">
+                      <button
+                        :disabled="!i"
+                        @click="mover(i, i - 1)"
+                        aria-label="Mover antes"
+                      >
+                        ←</button
+                      ><button
+                        @click="mover(i, i + 1)"
+                        :disabled="i === edit.fotos.length - 1"
+                        aria-label="Mover después"
+                      >
+                        →
+                      </button>
+                    </div>
+                    <button v-if="i" @click="mover(i, 0)">Hacer portada</button
+                    ><button @click="borrar(id)">Eliminar foto</button>
                   </div>
                 </nav>
               </article>
+              <details v-if="edit.id">
+                <summary>Historial de cambios</summary>
+                <p v-if="!historial.length">Sin movimientos registrados.</p>
+                <p v-for="(h, i) in historial" :key="i">
+                  {{ h.fecha }} UTC · {{ h.autor }} · {{ h.accion }}
+                </p>
+              </details>
             </template>
           </template>
           <template v-if="tab === 'Consultas'">
@@ -426,6 +596,24 @@ function revocar(nombre) {
   </main>
 </template>
 <style scoped>
+.mini {
+  display: grid;
+  gap: 6px;
+  cursor: grab;
+  max-width: 100%;
+}
+.mini img {
+  height: 105px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.orden {
+  display: flex;
+  justify-content: space-between;
+}
+select[aria-label] {
+  margin-top: 12px;
+}
 .panel {
   max-width: 920px;
   padding-bottom: 80px;
@@ -439,9 +627,9 @@ fieldset {
 }
 .panel form,
 article {
-  background: white;
-  border: 1px solid #ddd;
-  border-radius: 14px;
+  background: var(--tarjeta);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
   padding: clamp(14px, 3vw, 28px);
   margin: 16px 0;
   gap: 16px;
@@ -481,6 +669,7 @@ a {
   top: 8px;
   padding: 12px;
   background: #dceade;
+  color: #144a2e;
   z-index: 2;
 }
 [role="alert"] {

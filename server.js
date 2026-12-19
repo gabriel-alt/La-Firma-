@@ -1,5 +1,10 @@
-﻿import { panel, listar, foto, iniciarCodigo } from "./admin.js";
-import { readFileSync } from "node:fs";
+﻿import { seo } from "./seo.js";
+import { visitas } from "./actividad.js";
+import { inicioTema } from "./inicio-tema.js";
+import { createHash } from "node:crypto";
+import { publico } from "./sitio.js";
+import { panel, listar, foto, iniciarCodigo } from "./admin.js";
+
 import { rateLimit } from "express-rate-limit";
 import express from "express";
 import helmet from "helmet";
@@ -20,59 +25,50 @@ const consulta = z.strictObject({
   mensaje: z.string().trim().min(1).max(2000),
 });
 
-export function servidor(db, codigo) {
+export function servidor(db, codigo, demo = false) {
   const app = express();
   if (process.env.TRUST_LOCAL_PROXY === "1") app.set("trust proxy", "loopback");
   app.use(
     helmet({
       strictTransportSecurity: false,
       contentSecurityPolicy: {
-        directives: { "upgrade-insecure-requests": null },
+        directives: {
+          "upgrade-insecure-requests": null,
+          "script-src": [
+            "'self'",
+            "'sha256-" +
+              createHash("sha256").update(inicioTema).digest("base64") +
+              "'",
+          ],
+        },
       },
     }),
   );
-  app.use(express.json({ limit: "16kb" }));
-  app.use("/api/admin", panel(db, codigo));
+  if (demo)
+    app.use((req, res, next) => {
+      res.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+      if (!["GET", "HEAD"].includes(req.method)) return res.sendStatus(405);
+      if (
+        !/^\/(?:index\.html|veracruz\.webp|assets\/[\w.-]+|(?:venta|renta)\/[\w-]+|propiedades\/\d+|api\/(?:propiedades|sitio|fotos\/\d+|recursos\/(?:portada|empresa|logo)))?$/.test(
+          req.path,
+        )
+      )
+        return res.sendStatus(404);
+      next();
+    });
+  publico(app, db, demo);
+  const json = express.json({ limit: "16kb" });
+  app.use((req, res, next) =>
+    ["/api/admin/sitio", "/api/admin/importar"].includes(req.path)
+      ? next()
+      : json(req, res, next),
+  );
+  if (!demo) app.use("/api/admin", panel(db, codigo));
   app.get("/api/propiedades", (req, res) => res.json(listar(db)));
   app.get("/api/fotos/:id", foto(db));
   app.use("/api/consultas", rateLimit({ windowMs: 600000, limit: 30 }));
-  app.get(["/", "/admin", "/propiedades/:id"], (req, res) => {
-    const esc = (s) =>
-      s
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll('"', "&quot;");
-    let html = readFileSync(
-      new URL("./dist/index.html", import.meta.url),
-      "utf8",
-    );
-    if (req.path.startsWith("/admin"))
-      return res.set("X-Robots-Tag", "noindex").send(html);
-    const lista = listar(db);
-    let contenido =
-      "<h1>Propiedades en Veracruz</h1>" +
-      lista
-        .map(
-          (p) => `<p><a href="/propiedades/${p.id}">${esc(p.titulo)}</a></p>`,
-        )
-        .join("");
-    if (req.params.id) {
-      const p = lista.find((i) => String(i.id) === req.params.id);
-      if (!p) return res.sendStatus(404);
-      html = html.replace(
-        /<title>.*?<\/title>/,
-        () =>
-          `<title>${esc(p.titulo)} · La Firma</title><meta name="description" content="${esc(p.descripcion.slice(0, 160))}">`,
-      );
-      contenido = `<h1>${esc(p.titulo)}</h1><p>${esc(p.operacion)} · ${p.precio} MXN ${p.unidad === "total" ? "" : "/ m²"}</p><p>${esc(p.descripcion)}</p><a href="/">Catálogo</a>`;
-    }
-    res.send(
-      html.replace(
-        '<div id="app"></div>',
-        () => `<div id="app">${contenido}</div>`,
-      ),
-    );
-  });
+  seo(app, db, demo);
+  visitas(app, db);
   app.post("/api/consultas", (req, res) => {
     if (!req.is("application/json")) return res.sendStatus(415);
     const parsed = consulta.safeParse(req.body);

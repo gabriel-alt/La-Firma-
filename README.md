@@ -1,4 +1,4 @@
-# La Firma
+﻿# La Firma
 
 **[Manual de instalación, producción, administración y recuperación](MANUAL.md)**
 · [Primer administrador](MANUAL.md#primer-administrador)
@@ -36,7 +36,7 @@ duran ocho horas como máximo y terminan al reiniciar Node.
 
 - frontend/ contiene la interfaz Vue. Los filtros se aplican en memoria sobre 13 fichas.
   Los favoritos se guardan en localStorage por navegador y origen.
-- server.js sirve dist/ y genera HTML con enlaces y metadatos en /propiedades/:id.
+- server.js sirve dist/ y genera HTML con metadatos en /venta/titulo-ID y /renta/titulo-ID. Define PUBLIC_URL con el dominio HTTPS antes de desplegar.
   Expone GET /api/propiedades, GET /api/fotos/:id y POST /api/consultas.
   admin.js gestiona /api/admin, permisos, sesiones y transformación de fotos.
   Zod valida el JSON antes de guardar. Las consultas contienen datos personales.

@@ -1,4 +1,7 @@
-﻿import express from "express";
+﻿import { gestion, registrar } from "./actividad.js";
+import { estados } from "./frontend/inmuebles.js";
+import { editor } from "./sitio.js";
+import express from "express";
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
@@ -24,6 +27,11 @@ const propiedad = z.object({
   ubicacion: z.string().trim().max(250),
   recamaras: cantidad,
   banos: cantidad,
+  disponibilidad: z
+    .enum([...estados, "Sin verificar"])
+    .default("Sin verificar"),
+  superficie: z.number().positive().max(1e9).nullable().default(null),
+  asesor: texto(50).nullable().default(null),
 });
 const seguimiento = z.object({
   estado: z.enum(["Nueva", "Contactada", "Visita", "Cerrada"]),
@@ -155,6 +163,18 @@ export function panel(db, codigo) {
   api.use((req, res, next) =>
     req.sesion.rol === "admin" ? next() : res.sendStatus(403),
   );
+  editor(api, db);
+  gestion(api, db);
+  function validarAsesor(req, res, next) {
+    if (
+      req.body.asesor &&
+      !db
+        .prepare("SELECT 1 FROM usuarios WHERE rol='asesor' AND nombre=?")
+        .get(req.body.asesor)
+    )
+      return res.sendStatus(400);
+    next();
+  }
   api.post("/asesores", validar(cuenta), async (req, res) =>
     res.sendStatus((await crear(req.body, "asesor")) ? 201 : 409),
   );
@@ -183,33 +203,86 @@ export function panel(db, codigo) {
     },
   );
   api.get("/propiedades", (req, res) => res.json(listar(db, true)));
-  api.post("/propiedades", validar(propiedad), (req, res) => {
-    const result = db
-      .prepare(
-        "INSERT INTO propiedades(titulo,tipo,operacion,precio,unidad,descripcion,ubicacion,recamaras,banos,activa) VALUES($titulo,$tipo,$operacion,$precio,$unidad,$descripcion,$ubicacion,$recamaras,$banos,0)",
-      )
-      .run(req.body);
+  const insertar = db.prepare(
+    "INSERT INTO propiedades(titulo,tipo,operacion,precio,unidad,descripcion,ubicacion,recamaras,banos,disponibilidad,superficie,asesor,activa) VALUES($titulo,$tipo,$operacion,$precio,$unidad,$descripcion,$ubicacion,$recamaras,$banos,$disponibilidad,$superficie,$asesor,0)",
+  );
+  api.post("/importar", express.json({ limit: "1mb" }), (req, res) => {
+    const valid = z
+      .array(propiedad.omit({ asesor: true }))
+      .min(1)
+      .max(100)
+      .safeParse(req.body);
+    if (!valid.success) {
+      const [fila, campo] = valid.error.issues[0].path;
+      return res
+        .status(400)
+        .json({
+          error:
+            typeof fila === "number"
+              ? "Fila " +
+                (fila + 2) +
+                ": revisa " +
+                campo +
+                ". No se importaron registros."
+              : "Se requieren de 1 a 100 filas.",
+        });
+    }
+    db.exec("BEGIN");
+    try {
+      for (const p of valid.data) {
+        const result = insertar.run({ ...p, asesor: null });
+        registrar(
+          db,
+          req,
+          result.lastInsertRowid,
+          "Importó un borrador desde Excel",
+        );
+      }
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+    res.sendStatus(201);
+  });
+  api.post("/propiedades", validar(propiedad), validarAsesor, (req, res) => {
+    const result = insertar.run(req.body);
+    registrar(db, req, result.lastInsertRowid, "Creó el borrador");
     res.status(201).json({ id: result.lastInsertRowid });
   });
-  api.put("/propiedades/:id", validar(propiedad), (req, res) => {
+  api.put("/propiedades/:id", validar(propiedad), validarAsesor, (req, res) => {
     const result = db
       .prepare(
-        "UPDATE propiedades SET titulo=$titulo,tipo=$tipo,operacion=$operacion,precio=$precio,unidad=$unidad,descripcion=$descripcion,ubicacion=$ubicacion,recamaras=$recamaras,banos=$banos WHERE id=$id",
+        "UPDATE propiedades SET titulo=$titulo,tipo=$tipo,operacion=$operacion,precio=$precio,unidad=$unidad,descripcion=$descripcion,ubicacion=$ubicacion,recamaras=$recamaras,banos=$banos,disponibilidad=$disponibilidad,superficie=$superficie,asesor=$asesor WHERE id=$id",
       )
       .run({ ...req.body, id: req.params.id });
+    if (result.changes)
+      registrar(
+        db,
+        req,
+        req.params.id,
+        "Editó la ficha · " + req.body.disponibilidad,
+      );
     res.sendStatus(result.changes ? 204 : 404);
   });
   api.put(
     "/propiedades/:id/estado",
     validar(z.object({ activa: z.boolean() })),
     (req, res) => {
-      res.sendStatus(
-        db
+      const id = req.params.id;
+      if (
+        !db
           .prepare("UPDATE propiedades SET activa=? WHERE id=?")
-          .run(Number(req.body.activa), req.params.id).changes
-          ? 204
-          : 404,
+          .run(Number(req.body.activa), id).changes
+      )
+        return res.sendStatus(404);
+      registrar(
+        db,
+        req,
+        id,
+        req.body.activa ? "Publicó la ficha" : "Archivó la ficha",
       );
+      res.sendStatus(204);
     },
   );
   api.post(
@@ -241,20 +314,21 @@ export function panel(db, codigo) {
           .n >= 12
       )
         return res.sendStatus(409);
-      db.prepare("INSERT INTO fotos(propiedad,datos) VALUES(?,?)").run(
-        id,
-        foto,
-      );
+      db.prepare(
+        "INSERT INTO fotos(propiedad,datos,orden) VALUES(?,?,(SELECT coalesce(max(orden),0)+1 FROM fotos))",
+      ).run(id, foto);
+      registrar(db, req, id, "Añadió una foto");
       res.sendStatus(201);
     },
   );
-  api.delete("/fotos/:id", (req, res) =>
-    res.sendStatus(
-      db.prepare("DELETE FROM fotos WHERE id=?").run(req.params.id).changes
-        ? 204
-        : 404,
-    ),
-  );
+  api.delete("/fotos/:id", (req, res) => {
+    const f = db
+      .prepare("DELETE FROM fotos WHERE id=? RETURNING propiedad")
+      .get(req.params.id);
+    if (!f) return res.sendStatus(404);
+    registrar(db, req, f.propiedad, "Eliminó una foto");
+    res.sendStatus(204);
+  });
   api.get("/fotos/:id", foto(db, true));
   return api;
 }
@@ -272,9 +346,9 @@ export function foto(db, privada = false) {
 export function listar(db, privada = false) {
   return db
     .prepare(
-      `SELECT id,operacion,tipo,titulo,descripcion,precio,unidad,recamaras,banos,ubicacion,activa,
+      `SELECT id,operacion,tipo,titulo,descripcion,precio,unidad,recamaras,banos,ubicacion,activa,superficie,disponibilidad,${privada ? "asesor," : ""}
  (SELECT whatsapp FROM ajustes WHERE id=1) whatsapp,
- (SELECT json_group_array(f.id ORDER BY f.id) FROM fotos f WHERE f.propiedad=p.id) fotos
+ (SELECT json_group_array(f.id ORDER BY f.orden,f.id) FROM fotos f WHERE f.propiedad=p.id) fotos
  FROM propiedades p WHERE activa=1 OR ? ORDER BY id DESC`,
     )
     .all(Number(privada))

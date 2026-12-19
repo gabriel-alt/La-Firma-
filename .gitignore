@@ -9,3 +9,4 @@ activar.txt
 *.db
 *.db-*
 backups/
+dist-ssr/

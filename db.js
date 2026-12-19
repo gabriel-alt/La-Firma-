@@ -4,7 +4,7 @@ export function abrir(path) {
   const db = new DatabaseSync(path);
   try {
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (version > 2) throw Error("Versión incompatible");
+    if (version > 4) throw Error("Versión incompatible");
     if (!version) {
       db.exec(`BEGIN;
     CREATE TABLE propiedades (
@@ -36,6 +36,22 @@ CREATE INDEX por_propiedad ON fotos(propiedad);
 CREATE TABLE ajustes(id INTEGER PRIMARY KEY, whatsapp TEXT NOT NULL DEFAULT '') STRICT;
 INSERT INTO ajustes VALUES(1,'');
 PRAGMA user_version=2; COMMIT;`);
+    if (version < 3)
+      db.exec(
+        `BEGIN; CREATE TABLE sitio(id INTEGER PRIMARY KEY, datos TEXT NOT NULL) STRICT; CREATE TABLE recursos(nombre TEXT PRIMARY KEY,version INTEGER NOT NULL,foto BLOB NOT NULL) STRICT; PRAGMA user_version=3; COMMIT;`,
+      );
+    if (version < 4)
+      db.exec(`BEGIN;
+ALTER TABLE propiedades ADD COLUMN disponibilidad TEXT NOT NULL DEFAULT 'Sin verificar';
+ALTER TABLE propiedades ADD COLUMN superficie REAL;
+ALTER TABLE propiedades ADD COLUMN asesor TEXT REFERENCES usuarios(nombre) ON DELETE SET NULL;
+ALTER TABLE fotos ADD COLUMN orden INTEGER NOT NULL DEFAULT 0;
+UPDATE fotos SET orden=id;
+CREATE TABLE vistas(dia TEXT, propiedad INTEGER,total INTEGER NOT NULL,PRIMARY KEY(dia,propiedad)) STRICT;
+CREATE TABLE historial(id INTEGER PRIMARY KEY,propiedad INTEGER REFERENCES propiedades(id),fecha TEXT DEFAULT CURRENT_TIMESTAMP,autor TEXT,accion TEXT) STRICT;
+CREATE INDEX historial_inmueble ON historial(propiedad,id);
+CREATE INDEX consultas_propiedad ON consultas(propiedad,fecha);
+PRAGMA user_version=4; COMMIT;`);
     return db;
   } catch (error) {
     db.close();

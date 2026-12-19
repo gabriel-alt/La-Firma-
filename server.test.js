@@ -115,3 +115,31 @@ test("La recuperación cambia solo la clave del administrador", async (t) => {
     copia.close();
   }
 });
+
+test("El modo de demostración solo expone lecturas públicas", async (t) => {
+  const db = abrir(":memory:");
+  const app = servidor(db, undefined, true).listen(0, "127.0.0.1");
+  await once(app, "listening");
+  t.after(() => {
+    app.close();
+    db.close();
+  });
+  const url = "http://127.0.0.1:" + app.address().port;
+  for (const ruta of [
+    "/admin",
+    "/api/admin/sesion",
+    "/api/admin/consultas",
+    "/firma.sqlite",
+    "/activar.txt",
+  ])
+    assert.equal((await fetch(url + ruta)).status, 404);
+  for (const ruta of ["/api/consultas", "/api/vistas/1", "/api/admin/login"])
+    assert.equal((await fetch(url + ruta, { method: "POST" })).status, 405);
+  const r = await fetch(url + "/api/sitio");
+  assert.equal((await r.json()).demo, true);
+  assert.match(r.headers.get("x-robots-tag"), /noindex/);
+  assert.equal(
+    (await (await fetch(url + "/api/propiedades")).json()).length,
+    13,
+  );
+});
