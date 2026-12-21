@@ -74,6 +74,15 @@ button {
 button:hover {
   opacity: 0.85;
 }
+a.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 45px;
+  font-size: 14px;
+  text-decoration: none;
+  border-radius: var(--radio);
+}
 .cta,
 .borde {
   padding: 13px 26px;

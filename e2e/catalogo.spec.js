@@ -173,6 +173,16 @@ test("Aviso de privacidad desde el pie y la ficha", async ({ page }) => {
     "Quiero conocer la casa",
   );
 });
+test("Contacto abre el formulario desde el menú móvil y Nosotros", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  for (const zona of ["nav", "#nosotros"]) {
+    await page.goto("/");
+    if (zona === "nav") await page.locator(".menu").click();
+    await page.locator(zona).getByRole("link", { name: "Contacto" }).click();
+    await expect(page).toHaveURL(/\/asesoria$/);
+    await expect(page.locator("form [required]")).toHaveCount(4);
+  }
+});
 test("Menú fijo móvil y solicitud de asesoría", async ({ page }) => {
   page.setDefaultTimeout(4500);
   await page.setViewportSize({ width: 360, height: 800 });

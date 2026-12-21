@@ -85,9 +85,9 @@ function ir(id) {
             ><button v-if="s.articulos.length" @click="ir('blog')">
               {{ s.enlaceBlog }}
             </button>
-            <button class="cta" @click="ir('contacto')">
+            <a class="cta" href="/asesoria">
               {{ s.enlaceContacto }}
-            </button>
+            </a>
           </nav>
           <SelectorTema />
           <button
@@ -163,9 +163,9 @@ function ir(id) {
         <div>
           <h2>{{ s.nosotros }}</h2>
           <p>{{ s.historia }}</p>
-          <button class="cta" @click="ir('contacto')">
+          <a class="cta" href="/asesoria">
             {{ s.enlaceContacto }}
-          </button>
+          </a>
         </div>
         <img
           loading="lazy"
